@@ -43,4 +43,25 @@ fetches it.
 
 - **Colour output.** Component = (5-bit value << 1) | NOT dark bit (the wiki's colour
   converter), expanded to 8 bits as (v << 2) | (v >> 4).
-- **The L0 zoom table.** Pending: see PROGRESS "Open threads".
+- **The L0 zoom table: derived.** `reverse8(s ^ $88) <= z` (CLEAN-ROOM "Derived: the L0 rule").
+  It matches the wiki's example and the published CRC of the LO dump. The check on screen is the
+  M2 Samurai Shodown II shots.
+
+## LSPC (choices the wiki leaves open)
+
+- **Sprite Y.** The wiki says "the actual position is 496-Y, from the top border". Durian counts
+  sprite lines from the top border, 16 lines above the first active line (the fix map's row 2).
+  The wiki's sprite tutorial reads as if Y counted from the first active line instead, so the
+  M2 attract screens (sprites against fix text) are the check.
+- **Sprite pixel order.** The wiki says each 8-pixel row is "stored backwards"; its decode
+  pseudocode reads bit 7 - x. Durian takes the leftmost pixel from bit 0 ("backwards"), which
+  matches the fix layer's low-nibble-first order. To be checked on the M2 shots.
+- **The sticky bit** places a sprite at the previous sprite's X plus its shrunk width
+  (horizontal shrink + 1).
+- **The 381 sprites** are VRAM entries 0-380. The 96-per-line limit counts sprites whose window
+  covers the line, in VRAM order.
+- **Height 33 and up** draws the whole 512-line window, like 32. The "loops borders when
+  shrinking" behaviour of 33 is not modelled yet.
+- **REG_SHADOW** halves each component; the DAC's real drop is not documented.
+- **VBlank** is raised at the bottom border's first line (counter $1F0). The frame-start timer
+  reload (REG_LSPCMODE bit 6) and the auto-animation tick happen there too.

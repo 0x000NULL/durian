@@ -6,6 +6,7 @@
 pub mod cart;
 pub mod cpu;
 pub mod input;
+pub mod video;
 
 pub use cart::{Area, Cart, CartError};
 
