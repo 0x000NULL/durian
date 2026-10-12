@@ -110,6 +110,10 @@ A read error or a short read is a damaged file: `FB_ERR_ROM`, never a crash.
 - **The parent**, for a clone missing chips, is the candidate whose member CRCs hold the
   missing chips. The candidates are tried in order, and the first that completes the set wins.
   So a parent renamed "Metal Slug 2.zip" or "MSLUG.ZIP" still works.
+- **A candidate in files[1..] that the core does not use has only its central directory read,
+  never its chips.** An app may pass `[game, the named parent if found, every other Neo Geo
+  zip]` as a fallback; the cost of the unused ones is their central directories. A game that
+  needs no parent reads no candidate at all.
 - Where a name is compared at all (the tie above, and the BIOS set's `neogeo.zip`), it is
   compared ASCII case-insensitively, without directories, and without the ".zip" extension. An
   import-rename suffix (" 2", " (2)", "-2" before the extension) is also ignored.
@@ -282,3 +286,5 @@ and a test pins their sha256s and boots them, as `fig-make-test-disc` does for F
   - the state size;
   - the garbage cases and the new tests;
   - the release assets (the hello set and a clone pair).
+- 2026-10-12: iOS agreed revision 2 (4eb769c), adding: an unused candidate has only its central
+  directory read, never its chips. iOS confirmed that `parent_set` returns "" for a merged clone.
