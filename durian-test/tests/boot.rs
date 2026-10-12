@@ -38,7 +38,7 @@ fn check(ng: &NeoGeo) {
 
 #[test]
 fn hello_boots_through_the_hle_bios_mvs() {
-    let ng = hello(Settings { mvs: true, country: 1 });
+    let ng = hello(Settings::default());
     check(&ng);
     // MVS: the backup RAM now holds the game's block, so a reset skips command 0
     assert_eq!(&ng.board.bram[0x124..0x126], &[0x09, 0x99]);
@@ -46,7 +46,7 @@ fn hello_boots_through_the_hle_bios_mvs() {
 
 #[test]
 fn hello_boots_through_the_hle_bios_aes() {
-    let mut ng = hello(Settings { mvs: false, country: 0 });
+    let mut ng = hello(Settings { mvs: false, country: 0, ..Default::default() });
     check(&ng);
     assert_eq!(ng.board.read8(0x10FD82), 0, "BIOS_MVS_FLAG: AES");
 }

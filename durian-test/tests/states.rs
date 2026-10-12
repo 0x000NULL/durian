@@ -114,7 +114,7 @@ fn a_memory_card_save_survives_a_reboot() {
     use durian_core::bios::ui::Task;
     let path = durian_test::workspace().join("tests/roms/bin/card.neo");
     for mvs in [false, true] {
-        let settings = Settings { mvs, country: 1 };
+        let settings = Settings { mvs, ..Default::default() };
         let boot = |nvram: Option<&[u8]>| {
             let mut ng = NeoGeo::with_settings(durian_test::open_cart(&path).unwrap(), settings);
             if let Some(n) = nvram {

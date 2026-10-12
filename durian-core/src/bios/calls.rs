@@ -52,13 +52,8 @@ pub fn init_bios_ram(b: &mut Board, country: u8) {
     b.write8(ram::COMPULSION_FRAME_TIMER, 59);
 }
 
-/// MVS backup RAM: initialised with the documented defaults when its magic is missing, then the
-/// cart's NGH looked up in the slot table at $D00124. Returns `true` when the game has no block
-/// yet (USER command 0 is due); the block is claimed. On AES: always `true`, nothing stored.
-pub fn init_backup_ram(b: &mut Board) -> bool {
-    if !b.mvs {
-        return true;
-    }
+/// Initialises the backup RAM with the documented defaults when its magic is missing.
+fn format_backup_ram(b: &mut Board) {
     if &b.bram[0x10..0x20] != BRAM_MAGIC {
         b.bram.fill(0);
         b.bram[0x10..0x20].copy_from_slice(BRAM_MAGIC);
@@ -72,6 +67,70 @@ pub fn init_backup_ram(b: &mut Board) -> bool {
         b.bram[0x1B0] = 0xFF;
         b.bram[0x1B1] = 0xFF;
     }
+}
+
+/// Coins in, credits out, for one chute.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "savestate", derive(serde::Serialize, serde::Deserialize))]
+pub struct Coinage {
+    /// Coins for a credit (1-9).
+    pub coins: u8,
+    /// Credits they buy (1-9).
+    pub credits: u8,
+}
+
+/// The operator's cabinet settings, as an MVS's settings menu keeps them: free play (hard DIP
+/// 7), the coinage of each chute ($D0003A-$D0003D) and the demo sound (SOUND_STOP, $D00046;
+/// games read it themselves). The defaults are the backup RAM's own (wiki "Backup RAM").
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "savestate", derive(serde::Serialize, serde::Deserialize))]
+pub struct Cab {
+    pub free_play: bool,
+    pub coinage: [Coinage; 2],
+    pub demo_sound: bool,
+}
+
+impl Default for Cab {
+    fn default() -> Self {
+        Cab { free_play: false, coinage: [Coinage { coins: 1, credits: 1 }, Coinage { coins: 1, credits: 2 }], demo_sound: true }
+    }
+}
+
+impl Cab {
+    /// The settings an MVS's backup RAM and DIPs hold.
+    pub fn read(b: &Board) -> Cab {
+        let c = |chute: usize| Coinage { coins: b.bram[0x3A + 2 * chute], credits: b.bram[0x3B + 2 * chute] };
+        Cab { free_play: free_play(b), coinage: [c(0), c(1)], demo_sound: b.bram[0x46] == 0 }
+    }
+
+    /// Sets the free-play DIP and, on an MVS, writes the backup RAM's settings (initialising it
+    /// first when it is blank, so the boot keeps them). Out-of-range coinage is clamped to 1-9.
+    pub fn apply(&self, b: &mut Board) {
+        if self.free_play {
+            b.dips &= !0x40;
+        } else {
+            b.dips |= 0x40;
+        }
+        if !b.mvs {
+            return;
+        }
+        format_backup_ram(b);
+        for (chute, c) in self.coinage.iter().enumerate() {
+            b.bram[0x3A + 2 * chute] = c.coins.clamp(1, 9);
+            b.bram[0x3B + 2 * chute] = c.credits.clamp(1, 9);
+        }
+        b.bram[0x46] = u8::from(!self.demo_sound);
+    }
+}
+
+/// MVS backup RAM: initialised with the documented defaults when its magic is missing, then the
+/// cart's NGH looked up in the slot table at $D00124. Returns `true` when the game has no block
+/// yet (USER command 0 is due); the block is claimed. On AES: always `true`, nothing stored.
+pub fn init_backup_ram(b: &mut Board) -> bool {
+    if !b.mvs {
+        return true;
+    }
+    format_backup_ram(b);
     let ngh = b.cart.header().map(|h| h.ngh).unwrap_or(0);
     let slot = &b.bram[0x124..0x128];
     if u16::from_be_bytes([slot[0], slot[1]]) == ngh {
@@ -534,6 +593,46 @@ mod tests {
         assert_eq!(start_flags(&mut b, 0x01), 0, "no credits");
         b.dips &= !0x40; // free play
         assert_eq!(start_flags(&mut b, 0x05), 0x03);
+    }
+
+    #[test]
+    fn the_cab_settings() {
+        let mut b = board(true);
+        assert_eq!(
+            Cab::read(&{
+                let mut f = board(true);
+                init_backup_ram(&mut f);
+                f
+            }),
+            Cab::default(),
+            "the defaults are the backup RAM's own"
+        );
+        let cab =
+            Cab { free_play: false, coinage: [Coinage { coins: 2, credits: 1 }, Coinage { coins: 1, credits: 3 }], demo_sound: false };
+        cab.apply(&mut b);
+        assert_eq!(Cab::read(&b), cab);
+        assert_eq!(b.bram[0x46], 1, "SOUND_STOP");
+        init_backup_ram(&mut b);
+        assert_eq!(Cab::read(&b), cab, "the boot keeps them");
+        let coin = |b: &mut Board| {
+            b.input = crate::input::COIN;
+            count_coins(b);
+            b.input = 0;
+            count_coins(b);
+        };
+        coin(&mut b);
+        assert_eq!(credits(&b), 0, "one coin is not a credit yet");
+        coin(&mut b);
+        assert_eq!(credits(&b), 1);
+        coin(&mut b);
+        coin(&mut b);
+        assert_eq!(credits(&b), 2, "two coins a credit");
+        Cab { free_play: true, ..cab }.apply(&mut b);
+        assert!(free_play(&b));
+        assert_eq!(start_flags(&mut b, 0x01), 0x01);
+        let mut aes = board(false);
+        Cab { free_play: true, ..cab }.apply(&mut aes);
+        assert!(aes.bram.iter().all(|&v| v == 0), "an AES has no backup RAM");
     }
 
     #[test]

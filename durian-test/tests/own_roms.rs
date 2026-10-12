@@ -115,7 +115,7 @@ fn dips_get_their_soft_dips() {
     use durian_core::{NeoGeo, Settings};
     let path = durian_test::workspace().join("tests/roms/bin/dips.neo");
     let boot = |mvs: bool, nvram: Option<&[u8]>| {
-        let mut ng = NeoGeo::with_settings(durian_test::open_cart(&path).unwrap(), Settings { mvs, country: 1 });
+        let mut ng = NeoGeo::with_settings(durian_test::open_cart(&path).unwrap(), Settings { mvs, ..Default::default() });
         if let Some(n) = nvram {
             ng.load_nvram(n);
             ng.reset();
@@ -162,7 +162,7 @@ fn dips_get_their_soft_dips() {
 fn cardui(mvs: bool, protect: bool, press: impl Fn(&durian_core::bios::ui::Task) -> &'static [&'static str]) -> (String, Vec<u8>) {
     use durian_core::{NeoGeo, Settings};
     let path = durian_test::workspace().join("tests/roms/bin/cardui.neo");
-    let mut ng = NeoGeo::with_settings(durian_test::open_cart(&path).unwrap(), Settings { mvs, country: 1 });
+    let mut ng = NeoGeo::with_settings(durian_test::open_cart(&path).unwrap(), Settings { mvs, ..Default::default() });
     ng.board.card_write_protect = protect;
     let mut step = 0;
     for f in 0..1500u32 {
@@ -247,4 +247,36 @@ fn how_to_play_runs_its_list_and_returns() {
     assert!(lit.contains(&(0xFF, 0)) && lit.contains(&(0, 1)) && lit.contains(&(0, 0x0F)), "the lights it went through: {lit:?}");
     assert!(ng.hle.ui.is_none() && !ng.board.lspc.board_fix, "the game's fix layer is back");
     assert_eq!(ng.watchdog_resets, 0);
+}
+
+/// The cabinet settings (free play, coinage, demo sound) reach the backup RAM and the DIPs at
+/// every power-on and survive the boot (the coinage arithmetic: `bios::calls` tests; coins
+/// through SYSTEM_IO: the mslug-mvs-coin golden).
+#[test]
+fn the_cab_settings_apply_at_power_on() {
+    use durian_core::bios::calls::{Cab, Coinage};
+    use durian_core::{NeoGeo, Settings};
+    let path = durian_test::workspace().join("tests/roms/bin/hello.neo");
+    let cab = Cab { free_play: false, coinage: [Coinage { coins: 2, credits: 1 }, Coinage { coins: 1, credits: 3 }], demo_sound: false };
+    let mut ng = NeoGeo::with_settings(durian_test::open_cart(&path).unwrap(), Settings { cab, ..Default::default() });
+    for _ in 0..30 {
+        ng.run_frame();
+    }
+    assert_eq!(Cab::read(&ng.board), cab, "the boot keeps them");
+    assert_eq!(ng.board.bram[0x46], 1, "SOUND_STOP for a silent demo");
+    // a save file from before (blank backup RAM) loads, and the power-on puts them back
+    ng.load_nvram(&vec![0; durian_core::NVRAM_SIZE]);
+    ng.reset();
+    for _ in 0..30 {
+        ng.run_frame();
+    }
+    assert_eq!(Cab::read(&ng.board), cab);
+    // free play, and back to the defaults
+    let mut free = NeoGeo::with_settings(
+        durian_test::open_cart(&path).unwrap(),
+        Settings { cab: Cab { free_play: true, ..Cab::default() }, ..Default::default() },
+    );
+    free.run_frame();
+    assert_eq!(free.board.dips & 0x40, 0, "hard DIP 7 down");
+    assert_eq!(Cab::read(&free.board), Cab { free_play: true, ..Cab::default() });
 }

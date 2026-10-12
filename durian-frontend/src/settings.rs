@@ -308,6 +308,12 @@ pub struct Settings {
     pub system: System,
     /// The region the system ROM reports.
     pub region: Region,
+    /// MVS cabinet: no coins needed.
+    pub free_play: bool,
+    /// MVS cabinet: [coins, credits] for chute 1 and chute 2 (1-9 each).
+    pub coinage: [[u8; 2]; 2],
+    /// MVS cabinet: games play sound in their attract demo.
+    pub demo_sound: bool,
     /// Remembered window size.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub window: Option<(u32, u32)>,
@@ -340,6 +346,9 @@ impl Default for Settings {
             library_tab: LibraryTab::All,
             system: System::Mvs,
             region: Region::Usa,
+            free_play: false,
+            coinage: [[1, 1], [1, 2]],
+            demo_sound: true,
             window: None,
             extra: Hidden::default(),
             cli: Hidden::default(),
@@ -348,7 +357,7 @@ impl Default for Settings {
 }
 
 /// Every key this version writes.
-const KNOWN_KEYS: [&str; 19] = [
+const KNOWN_KEYS: [&str; 22] = [
     "picture",
     "screen",
     "ff_limit",
@@ -367,6 +376,9 @@ const KNOWN_KEYS: [&str; 19] = [
     "library_tab",
     "system",
     "region",
+    "free_play",
+    "coinage",
+    "demo_sound",
     "window",
 ];
 
@@ -405,11 +417,19 @@ impl Settings {
         field!(run_ahead);
         field!(resume);
         field!(library_tab);
+        field!(system);
+        field!(region);
+        field!(free_play);
+        field!(coinage);
+        field!(demo_sound);
         field!(window);
         s.volume = s.volume.min(10);
         s.autosave_frames = s.autosave_frames.max(1);
         s.rewind_seconds = s.rewind_seconds.min(60);
         s.run_ahead = s.run_ahead.min(2);
+        for c in s.coinage.iter_mut().flatten() {
+            *c = (*c).clamp(1, 9);
+        }
         // fill gaps (a hand-written file may name only some buttons)
         s.keymap = KeyBindings::from_keymap(&s.to_keymap());
         s.hotkeys = HotkeyBindings::from_hotkeys(&s.hotkeys.to_hotkeys());
@@ -537,6 +557,7 @@ mod tests {
         assert_eq!(s.hotkeys.keys["load_state"], "F7");
         assert_eq!(s.hotkeys.keys["reset"], "F4");
         assert_eq!((s.system, s.region), (System::Mvs, Region::Usa));
+        assert_eq!((s.free_play, s.coinage, s.demo_sound), (false, [[1, 1], [1, 2]], true), "the backup RAM's defaults");
         assert_eq!(s.rewind_seconds, 0, "rewind is off until asked for");
         assert_eq!(s.ports(), Ports::Shared);
     }
@@ -556,6 +577,11 @@ mod tests {
         s.pacing = Pacing::WallClock;
         s.autosave_frames = 600;
         s.window = Some((1024, 700));
+        s.system = System::Aes;
+        s.region = Region::Japan;
+        s.free_play = true;
+        s.coinage = [[2, 1], [1, 3]];
+        s.demo_sound = false;
         let mut km = default_keymap();
         km.rebind(bit("A"), Key::C);
         s.from_keymap(&km);

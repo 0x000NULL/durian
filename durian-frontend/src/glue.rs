@@ -32,7 +32,7 @@ const LEFT: usize = (SCREEN_W - VISIBLE_W) / 2;
 /// durian-core's save-state format. `NeoGeo::save_state` is bincode of the machine with no
 /// version field of its own, so the slot header carries this number: raise it whenever
 /// durian-core's state layout changes, so older slots are listed as an older version, not loaded.
-pub const STATE_VERSION: u32 = 4; // 2: the YM2610 carries the FM core (M4); 3: the RTC (M5); 4: BIOS screens
+pub const STATE_VERSION: u32 = 5; // 2: the YM2610 carries the FM core (M4); 3: the RTC (M5); 4: BIOS screens; 5: cab settings
 
 /// Durian's slot files: `DURN`, [`STATE_VERSION`], a 256x192 BGR555 picture.
 pub const NEO_SLOTS: SlotFormat =
@@ -640,7 +640,7 @@ pub mod tests {
             c.run_frame();
         }
         let bram = c.ng.board.bram.clone();
-        c.power_cycle(Settings { mvs: false, country: 1 });
+        c.power_cycle(Settings { mvs: false, ..Default::default() });
         assert!(!c.mvs());
         assert_eq!(c.ng.board.bram, bram, "the backup RAM stays");
         for _ in 0..30 {

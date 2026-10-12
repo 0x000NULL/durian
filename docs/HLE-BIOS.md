@@ -125,6 +125,7 @@ does HOW_TO_PLAY (COMPAT "HOW_TO_PLAY").
 
 ## Settings (frontend)
 
-MVS or AES; region (Japan, USA, Europe); free play; coins per credit; demo sound; the soft
-DIPs (Settings › This game, M5; COMPAT "Soft DIPs"). MVS backup RAM (64 KiB) and the memory card
+MVS or AES; region (Japan, USA, Europe); the arcade cabinet (free play, coins per credit for each
+chute, demo sound: `Settings::cab`, applied at every power-on; COMPAT "The arcade cabinet"); the
+soft DIPs (Settings › This game, M5; COMPAT "Soft DIPs"). MVS backup RAM (64 KiB) and the memory card
 (2 KiB) are saved per game.

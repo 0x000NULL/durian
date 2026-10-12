@@ -47,11 +47,13 @@ pub struct Settings {
     pub mvs: bool,
     /// 0 Japan, 1 USA, 2 Europe.
     pub country: u8,
+    /// The operator's settings (free play, coinage, demo sound), applied at every power-on.
+    pub cab: bios::calls::Cab,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { mvs: true, country: 1 }
+        Settings { mvs: true, country: 1, cab: bios::calls::Cab::default() }
     }
 }
 
@@ -105,6 +107,8 @@ impl NeoGeo {
         self.board.p_bank = 0;
         self.board.watchdog = 0;
         self.board.sound.reset();
+        // the operator's settings, as the boot will find them
+        self.settings.cab.apply(&mut self.board);
         self.cpu.reset(&mut self.board);
     }
 

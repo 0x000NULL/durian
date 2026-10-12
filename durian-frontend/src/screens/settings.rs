@@ -57,6 +57,15 @@ pub enum SettingsOutcome {
 }
 
 const SPREADS: usize = 4;
+
+/// The coinages the cabinet settings offer ([coins, credits]); a hand-written file may hold
+/// others, which show with nothing selected.
+const COINAGES: [[u8; 2]; 8] = [[1, 1], [1, 2], [1, 3], [1, 4], [2, 1], [3, 1], [4, 1], [5, 1]];
+
+fn coinage_label([coins, credits]: [u8; 2]) -> String {
+    let s = |n: u8| if n == 1 { "" } else { "s" };
+    format!("{coins} coin{} {credits} credit{}", s(coins), s(credits))
+}
 const TABS: [&str; SPREADS] = ["Controls · Screen & sound", "System", "Saves", "This game"];
 
 /// The running game's soft DIPs: what the cart describes for the region and the values (an MVS
@@ -110,6 +119,10 @@ enum Item {
     Resume,
     System,
     Region,
+    /// The MVS cabinet: free play, the coinage of chute `n`, the demo sound.
+    FreePlay,
+    Coinage(usize),
+    DemoSound,
     /// Soft DIP `n` of the running game ([`GameDips::editable`]).
     Dip(usize),
     DipDefaults,
@@ -266,6 +279,9 @@ fn option_labels(item: Item, ctx: &SettingsCtx) -> Vec<String> {
         Item::Resume => s(&["Ask", "Always", "Off"]),
         Item::System => s(&["MVS (arcade)", "AES (home)"]),
         Item::Region => s(&["Japan", "USA", "Europe"]),
+        Item::FreePlay => s(&["Coins", "Free play"]),
+        Item::DemoSound => s(&["With sound", "Silent"]),
+        Item::Coinage(_) => COINAGES.iter().map(|&c| coinage_label(c)).collect(),
         Item::Dip(n) => {
             let Some(g) = ctx.game.as_deref() else { return Vec::new() };
             let Some(d) = g.editable().get(n).copied() else { return Vec::new() };
@@ -305,6 +321,9 @@ fn option_selected(item: Item, ctx: &SettingsCtx) -> Option<usize> {
         Item::Resume => Some(st.resume as usize),
         Item::System => Some(st.system as usize),
         Item::Region => Some(st.region as usize),
+        Item::FreePlay => Some(st.free_play as usize),
+        Item::DemoSound => Some(!st.demo_sound as usize),
+        Item::Coinage(n) => COINAGES.iter().position(|&c| c == st.coinage[n.min(1)]),
         Item::Dip(n) => {
             let g = ctx.game.as_deref()?;
             let d = *g.editable().get(n)?;
@@ -388,6 +407,10 @@ impl SettingsScreen {
                     Item::AddFolder,
                     Item::System,
                     Item::Region,
+                    Item::FreePlay,
+                    Item::Coinage(0),
+                    Item::Coinage(1),
+                    Item::DemoSound,
                     Item::Device,
                     Item::Audio,
                     Item::Pacing,
@@ -525,6 +548,9 @@ impl SettingsScreen {
             Item::Resume => st.resume = [ResumeMode::Ask, ResumeMode::Always, ResumeMode::Off][i.min(2)],
             Item::System => st.system = [System::Mvs, System::Aes][i.min(1)],
             Item::Region => st.region = [Region::Japan, Region::Usa, Region::Europe][i.min(2)],
+            Item::FreePlay => st.free_play = i == 1,
+            Item::DemoSound => st.demo_sound = i == 0,
+            Item::Coinage(n) => st.coinage[n.min(1)] = COINAGES[i.min(COINAGES.len() - 1)],
             Item::Device => {
                 if i == 0 {
                     st.audio_device = None;
@@ -1401,6 +1427,34 @@ impl SettingsScreen {
             y,
             0,
         );
+        y += 12.0;
+        y += page_title(cv, x, y, "Arcade cabinet") - 4.0;
+        let mvs_only = if ctx.settings.system == System::Mvs { "" } else { " An AES has no coin slots: these wait for the MVS." };
+        let desc = format!("Games start without coins: START joins straight away.{mvs_only}");
+        y = self.option_item(cv, ctx, Item::FreePlay, 4, "Free play", &desc, r, y, 0);
+        y = self.option_item(
+            cv,
+            ctx,
+            Item::Coinage(0),
+            5,
+            "Coin slot 1",
+            "What a coin buys. COIN is slot 1; with one slot (the default) both players share its credits.",
+            r,
+            y,
+            0,
+        );
+        y = self.option_item(cv, ctx, Item::Coinage(1), 6, "Coin slot 2", "What a coin in player 2's slot buys.", r, y, 0);
+        y = self.option_item(
+            cv,
+            ctx,
+            Item::DemoSound,
+            7,
+            "Demo sound",
+            "Whether games play sound while they show their demo. The settings live in each game's save file and apply at the next power-on.",
+            r,
+            y,
+            0,
+        );
         y + 12.0
     }
 
@@ -1412,7 +1466,7 @@ impl SettingsScreen {
             cv,
             ctx,
             Item::Device,
-            4,
+            8,
             "Audio device",
             "Where the sound goes. Default follows the system's choice.",
             r,
@@ -1423,7 +1477,7 @@ impl SettingsScreen {
             cv,
             ctx,
             Item::Audio,
-            5,
+            9,
             "Audio",
             "On plays sound. Muted keeps the device open but plays silence. Off opens no device.",
             r,
@@ -1434,7 +1488,7 @@ impl SettingsScreen {
             cv,
             ctx,
             Item::Pacing,
-            6,
+            10,
             "Pacing",
             "Audio-clocked keeps sound and picture in step; wall clock ignores the sound buffer.",
             r,
@@ -1445,12 +1499,12 @@ impl SettingsScreen {
             "Normally the sound sets the pace. {} switches fast forward on and off; it runs up to this speed.",
             key_name(ctx.hotkeys.fast_forward)
         );
-        y = self.option_item(cv, ctx, Item::FfLimit, 7, "Fast-forward limit", &ff_desc, r, y, 1);
+        y = self.option_item(cv, ctx, Item::FfLimit, 11, "Fast-forward limit", &ff_desc, r, y, 1);
         y = self.option_item(
             cv,
             ctx,
             Item::RunAhead,
-            8,
+            12,
             "Run-ahead",
             "Shows the game a frame or two ahead, so it answers your buttons sooner. Costs CPU.",
             r,
@@ -1854,6 +1908,40 @@ mod tests {
     }
 
     #[test]
+    fn the_arcade_cabinet() {
+        let mut fx = Fix::new();
+        let mut scr = SettingsScreen::new();
+        let mut ctx = fx.ctx();
+        scr.update(&act(Action::NextPage), &mut ctx);
+        assert_eq!(
+            &scr.items(&ctx)[3..7],
+            &[Item::FreePlay, Item::Coinage(0), Item::Coinage(1), Item::DemoSound],
+            "after the Machine section"
+        );
+        assert_eq!(option_selected(Item::Coinage(0), &ctx), Some(0));
+        assert_eq!(option_selected(Item::Coinage(1), &ctx), Some(1), "slot 2 buys 2 credits by default");
+        assert_eq!(option_labels(Item::Coinage(0), &ctx)[..2], ["1 coin 1 credit", "1 coin 2 credits"]);
+        assert_eq!(option_labels(Item::Coinage(0), &ctx)[4], "2 coins 1 credit");
+        goto(&mut scr, &mut fx, Item::FreePlay);
+        let mut ctx = fx.ctx();
+        assert_eq!(scr.update(&act(Action::Right), &mut ctx), SettingsOutcome::Changed);
+        assert!(ctx.settings.free_play);
+        goto(&mut scr, &mut fx, Item::Coinage(0));
+        let mut ctx = fx.ctx();
+        for _ in 0..4 {
+            scr.update(&act(Action::Right), &mut ctx);
+        }
+        assert_eq!(ctx.settings.coinage[0], [2, 1]);
+        goto(&mut scr, &mut fx, Item::DemoSound);
+        let mut ctx = fx.ctx();
+        assert_eq!(scr.update(&act(Action::Right), &mut ctx), SettingsOutcome::Changed);
+        assert!(!ctx.settings.demo_sound);
+        fx.s.coinage[1] = [7, 7];
+        let ctx = fx.ctx();
+        assert_eq!(option_selected(Item::Coinage(1), &ctx), None, "a hand-written coinage selects nothing");
+    }
+
+    #[test]
     fn missing_audio_device_stays_visible() {
         let mut fx = Fix::new();
         fx.s.audio_device = Some("Unplugged".into());
@@ -1958,7 +2046,8 @@ mod tests {
     /// The dips test program's soft DIPs (tests/roms/dips), on an MVS or an AES.
     fn dips_game(mvs: bool) -> GameDips {
         let path = durian_test::workspace().join("tests/roms/bin/dips.neo");
-        let ng = durian_core::NeoGeo::with_settings(durian_test::open_cart(&path).unwrap(), durian_core::Settings { mvs, country: 1 });
+        let ng =
+            durian_core::NeoGeo::with_settings(durian_test::open_cart(&path).unwrap(), durian_core::Settings { mvs, ..Default::default() });
         let (table, values) = ng.soft_dips().unwrap();
         GameDips { title: table.game.clone(), mvs, table, values }
     }

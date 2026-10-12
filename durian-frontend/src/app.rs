@@ -67,9 +67,15 @@ pub fn game_title(rom: &Path) -> String {
     }
 }
 
-/// The machine Settings › System and › Region ask for.
+/// The machine Settings › System, › Region and the cabinet settings ask for.
 pub fn machine(settings: &Settings) -> durian_core::Settings {
-    durian_core::Settings { mvs: settings.system == System::Mvs, country: settings.region.country() }
+    use durian_core::bios::calls::{Cab, Coinage};
+    let c = |[coins, credits]: [u8; 2]| Coinage { coins, credits };
+    durian_core::Settings {
+        mvs: settings.system == System::Mvs,
+        country: settings.region.country(),
+        cab: Cab { free_play: settings.free_play, coinage: settings.coinage.map(c), demo_sound: settings.demo_sound },
+    }
 }
 
 /// A loaded game and everything that runs it.
@@ -780,9 +786,16 @@ impl App {
         if let Some(s) = self.session.as_mut() {
             let want = machine(&self.settings);
             if want != s.machine {
+                let what = if want.mvs != s.machine.mvs {
+                    if want.mvs { "MVS" } else { "AES" }
+                } else if want.country != s.machine.country {
+                    "The region"
+                } else {
+                    "The cabinet settings"
+                };
                 s.machine = want;
                 let reset = self.hotkeys.key_for(Hotkey::Reset).map(|k| format!("{k:?}")).unwrap_or_else(|| "Reset".into());
-                s.show_toast(format!("{} from the next power-on ({reset})", if want.mvs { "MVS" } else { "AES" }));
+                s.show_toast(format!("{what} from the next power-on ({reset})"));
             }
             s.autosave_frames = self.settings.autosave_frames;
             s.run_ahead = self.settings.run_ahead;
@@ -1424,10 +1437,16 @@ mod tests {
     #[test]
     fn the_machine_follows_system_and_region() {
         let mut st = Settings::default();
-        assert_eq!(machine(&st), durian_core::Settings { mvs: true, country: 1 }, "MVS, USA by default");
+        assert_eq!(machine(&st), durian_core::Settings::default(), "MVS, USA, the backup RAM's cab settings by default");
         st.system = System::Aes;
         st.region = crate::settings::Region::Japan;
-        assert_eq!(machine(&st), durian_core::Settings { mvs: false, country: 0 });
+        st.free_play = true;
+        st.coinage = [[2, 1], [1, 3]];
+        st.demo_sound = false;
+        let m = machine(&st);
+        assert_eq!((m.mvs, m.country), (false, 0));
+        assert!(m.cab.free_play && !m.cab.demo_sound);
+        assert_eq!((m.cab.coinage[0].coins, m.cab.coinage[0].credits, m.cab.coinage[1].credits), (2, 1, 3));
     }
 
     #[test]
@@ -1603,11 +1622,11 @@ mod tests {
         let (dir, rom) = rom_in("system");
         let mut s = session(&rom);
         assert!(s.console.mvs());
-        s.machine = durian_core::Settings { mvs: false, country: 1 };
+        s.machine = durian_core::Settings { mvs: false, ..Default::default() };
         assert!(s.console.mvs(), "not yet");
         s.reset();
         assert!(!s.console.mvs(), "the power-on brings up an AES");
-        let aes = session_as(&rom, durian_core::Settings { mvs: false, country: 1 });
+        let aes = session_as(&rom, durian_core::Settings { mvs: false, ..Default::default() });
         assert!(!aes.console.mvs());
         let _ = std::fs::remove_dir_all(&dir);
     }

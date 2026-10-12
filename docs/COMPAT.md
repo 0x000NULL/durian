@@ -45,6 +45,25 @@ fetches it.
 | Puzzle Bobble | pbobblen | yes: NGH 0083, P 512 KB | M2: the title (frames 300, 900). Calls CARD search (1) |
 | Top Hunter | tophuntr | yes: NGH 0046, P 2 MB | Calls CARD load (2) at game start |
 
+### The BIOS calls each title makes (M5)
+
+Recorded with `--trace-bios` over a coin-up run of 5400 frames per title on MVS. Every call these titles make is implemented; none falls through to an unhandled entry.
+
+| Call | mslug | samsho2 | kof96 | blazstar | pbobblen | tophuntr |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| BOOT, SYSTEM_INT1, SYSTEM_IO, SYSTEM_RETURN | yes | yes | yes | yes | yes | yes |
+| CREDIT_CHECK | yes | yes | yes | yes | yes | yes |
+| MESS_OUT, FIX_CLEAR | yes | | | | | yes |
+| LSP_1ST | | yes | yes | yes | | |
+| READ_CALENDAR (MVS) | | yes | | yes | | |
+| CARD load (2) | yes | yes | yes | | | yes |
+| CARD search (1) | | | | yes | yes | |
+| CARD save (3), CARD_ERROR | | | | yes | | |
+
+No exit title calls HOW_TO_PLAY, SETUP_CALENDAR, CONTROLLER_SETUP or CREDIT_DOWN in these
+runs. Each of those has its own test program or unit test (`tests/roms/howto`, `rtc`, the
+`bios::calls` tests).
+
 ## Choices where the documentation is open
 
 - **Colour output.** Component = (5-bit value << 1) | NOT dark bit (the wiki's colour
@@ -222,6 +241,26 @@ fetches it.
 - **The settings menu** is the frontend's Settings › This game. Edits apply from the next
   power-on, as after an MVS settings menu. Times step by 15 s up to 29:59; counts run 1-99, and
   0 ("WITHOUT") to 100 ("INFINITE").
+
+## The arcade cabinet (Settings › System; `bios::calls::Cab`)
+
+- **What an operator sets on an MVS**, kept where the system ROM keeps it:
+  - free play is hard DIP 7 (`dips` bit 6 low);
+  - the coinage of each chute is in backup RAM at $D0003A-$D0003D: coins needed, then credits
+    added, for chute 1 and then chute 2;
+  - the demo sound is SOUND_STOP at $D00046. Games read it themselves (wiki "Backup RAM": "no
+    sound at all if non-zero, except coinage sound effect").
+- **The defaults are the backup RAM's own:** chute 1 is 1 coin for 1 credit, chute 2 is 1 coin
+  for 2 credits, and the demo has sound.
+- **They apply at every power-on** (`NeoGeo::reset`). The settings live in the frontend's
+  settings file and are written into the game's backup RAM before the boot reads it. If that RAM
+  is blank, it is initialised first, so the boot keeps them. A save file from before, with other
+  values, takes the frontend's at its next power-on. An AES has no backup RAM; only the DIP is
+  set.
+- **Coinage choices** are 1 coin for 1 to 4 credits, or 2 to 5 coins for 1 credit. Values are
+  1-9. A hand-written file may hold any pair in range, and it shows with nothing selected.
+- **Gates:** the `bios::calls` test `the_cab_settings` (coinage arithmetic, free play, the AES)
+  and own_roms `the_cab_settings_apply_at_power_on` (through a boot and a blank save file).
 
 ## HOW_TO_PLAY (`bios/howto.rs`)
 
