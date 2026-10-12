@@ -1,7 +1,9 @@
-# durian-ffi: CORE-ABI v1.4 (DRAFT, 2026-10-12)
+# durian-ffi: CORE-ABI v1.4 (frozen 2026-10-12 at 05d9419)
 
-**Status:** revision 2, after both apps agreed revision 1 (3360179) subject to the changes
-requested (History). Nothing here is frozen until both apps give their final AGREED.
+**Status: FROZEN 2026-10-12 at 05d9419**, AGREED by fruit-basket-ios and fruit-basket-android
+together. Any change from here is a new CORE-ABI revision, agreed the same way.
+The one addition since, `fb_durian_set_name`, is a Durian extra outside CORE-ABI (the
+`fb_nes_set_zapper` pattern) and does not touch the freeze.
 
 This is how Durian (Neo Geo MVS/AES, Fruit Basket No. 21, prefix `fb_durian_`) maps onto
 CORE-ABI as frozen in fruit-basket-ios `docs/CORE-ABI.md` (v1.3) and Fig's
@@ -195,6 +197,21 @@ FbStatus fb_durian_set_cab(FbCore* core, const FbDurianCab* cab);
 Free play is what a phone wants most: no Coin button at all. It is a setting, not a default,
 because the attract mode and "INSERT COIN" are part of the MVS experience the desktop keeps.
 
+### 5. Extra (outside CORE-ABI): a zip's set name
+
+```c
+// Durian extra, core-less (as fb_nes_set_zapper, it is not part of CORE-ABI and needs no ABI
+// round). The canonical name of the set the zip holds ("mslug" for "Metal Slug (1996).zip"):
+// the setdb name, [a-z0-9_-], at most 32 bytes, as game_id. "" when the set is unknown, is the
+// BIOS set, or is refused. Reads only the central directory, during the call; nothing is
+// retained. snprintf style; 0 for a NULL file or a file that is not a zip.
+size_t   fb_durian_set_name(const FbFile* file, char* out, size_t cap);
+```
+
+The apps index each zip once with it and pass exactly the right parent as `files[1]`. Passing
+every zip as `files[1..]` stays valid. Test: a renamed copy of `durian-hello.zip` gives
+"durianhello"; an unknown zip gives "".
+
 ## Rules
 
 - **(a) Power-on settings** (`set_machine`, `set_cab`) are host settings: they survive `reset`
@@ -288,3 +305,6 @@ and a test pins their sha256s and boots them, as `fig-make-test-disc` does for F
   - the release assets (the hello set and a clone pair).
 - 2026-10-12: iOS agreed revision 2 (4eb769c), adding: an unused candidate has only its central
   directory read, never its chips. iOS confirmed that `parent_set` returns "" for a merged clone.
+- **Frozen 2026-10-12 at 05d9419; AGREED by iOS and Android.**
+- 2026-10-12: a Durian extra outside CORE-ABI, asked for by Android and accepted:
+  `fb_durian_set_name` (below, "Extras").

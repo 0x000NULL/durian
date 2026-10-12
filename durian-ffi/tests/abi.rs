@@ -1,5 +1,5 @@
 //! CORE-ABI v1.3 for `fb_durian_*` (fruit-basket-ios docs/CORE-ABI.md, "Tests each FFI crate
-//! ships", and docs/ffi-v1.4-draft.md here), with Durian's own MIT test programs: no commercial
+//! ships", and docs/ffi-v1.4.md here), with Durian's own MIT test programs: no commercial
 //! carts.
 
 use durian_core::input;

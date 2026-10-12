@@ -1,7 +1,7 @@
 //! Durian's C ABI for the Fruit Basket mobile apps: `fb_durian_*`, as specified by fruit-basket-ios
 //! `docs/CORE-ABI.md`: all of v1.0 and v1.1, plus v1.3's 4:3 display flag. Nothing of v1.2 (one
 //! screen, no touch, no lid). The v1.4 calls Durian needs (zip sets through `FbFile`, the
-//! machine, the calendar, the cabinet) are drafted in `docs/ffi-v1.4-draft.md` and arrive when
+//! machine, the calendar, the cabinet) are in `docs/ffi-v1.4.md` (frozen) and arrive when
 //! the apps agree it; until then `fb_durian_abi_minor()` reports 3. This crate is an rlib; each
 //! app's one native library links it. Never add frontend dependencies here: it must build for
 //! aarch64-apple-ios(-sim) and aarch64-linux-android.

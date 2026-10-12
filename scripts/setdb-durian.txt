@@ -1,0 +1,26 @@
+# Durian's own test sets (MIT, tests/roms): not MAME's. scripts/make-setdb.py appends these to
+# setdb.txt after the generated CC0 entries. The chips come from tests/roms/bin/hello.neo;
+# durian-make-test-sets (durian-test) builds the release's durian-hello.zip and durian-helloc.zip
+# from them. The clone's P reads "Hello from clone!" where hello's reads "Hello from Durian".
+
+set durianhello - - 2026 Durian Hello
+area P 810
+rom 74774804 0 810 load16_word_swap - dh-p1.p1
+area S 20000
+rom e8f83be5 0 20000 - - dh-s1.s1
+area M 20000
+rom 956c7104 0 20000 - - dh-m1.m1
+area C 80
+rom 758d6336 0 40 load16_byte - dh-c1.c1
+rom 758d6336 1 40 load16_byte - dh-c2.c2
+
+set durianhelloc durianhello - 2026 Durian Hello (clone)
+area P 810
+rom 3a72d9e8 0 810 load16_word_swap - dhc-p1.p1
+area S 20000
+rom e8f83be5 0 20000 - - dh-s1.s1
+area M 20000
+rom 956c7104 0 20000 - - dh-m1.m1
+area C 80
+rom 758d6336 0 40 load16_byte - dh-c1.c1
+rom 758d6336 1 40 load16_byte - dh-c2.c2

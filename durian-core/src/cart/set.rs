@@ -363,7 +363,7 @@ mod tests {
     #[test]
     fn database_parses_and_knows_the_exit_titles() {
         let db = SetDb::get();
-        assert_eq!(db.sets.len(), 307);
+        assert_eq!(db.sets.len(), 307 + 2, "the pinned software list, then Durian's two test sets");
         for name in ["mslug", "samsho2", "kof96", "blazstar", "pbobblen", "tophuntr"] {
             let s = db.find(name).unwrap_or_else(|| panic!("{name}"));
             assert_eq!(s.unsupported(), None, "{name}");

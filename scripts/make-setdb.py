@@ -15,6 +15,9 @@ the XML order, which the loader replays (`continue`/`ignore` refer to the previo
     python scripts/make-setdb.py [--xml local-copy.xml] [--check]
 
 --check exits 1 if the committed setdb.txt differs from what would be written.
+
+Durian's own test sets (scripts/setdb-durian.txt, hand-written, MIT: not MAME's) are appended
+after the generated entries.
 """
 import argparse, hashlib, os, sys, urllib.request
 import xml.etree.ElementTree as ET
@@ -22,6 +25,7 @@ import xml.etree.ElementTree as ET
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PIN = os.path.join(ROOT, "scripts", "setdb-pin.txt")
 OUT = os.path.join(ROOT, "durian-core", "src", "cart", "setdb.txt")
+DURIAN = os.path.join(ROOT, "scripts", "setdb-durian.txt")
 AREAS = {"maincpu": "P", "fixed": "S", "audiocpu": "M", "ymsnd:adpcma": "V1", "ymsnd:adpcmb": "V2",
          "sprites": "C", "audiocrypt": "MX", "mcu": "MCU"}
 
@@ -83,7 +87,9 @@ def build(data):
                 out.append(f"rom {rom.get('crc') or '-'} {num(rom.get('offset')):x} {num(rom.get('size')):x} {flag} "
                            f"{value} {rom.get('name') or '-'}")
         out.append("")
-    return "\n".join(out)
+    with open(DURIAN, encoding="utf-8", newline="") as f:
+        own = f.read()
+    return "\n".join(out) + "\n" + own
 
 
 def main():
