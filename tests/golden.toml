@@ -6,7 +6,8 @@
 # `path` is relative to DURIAN_ROMS (local only; skipped when unset), or to the repository with
 # `in_repo = true` (Durian's own programs in tests/roms/bin).
 #
-# Reviewed: all M2 shots (2026-10-12, sheet at 3f42873).
+# Reviewed: all M2 shots (2026-10-12, sheet at 3f42873); the M3 mslug-mvs and
+# mslug-aes shots (2026-10-12, sheet at 6dcc642).
 
 # Durian's own hello (tests/roms/hello): the HLE boot, the fix layer.
 [[program]]
@@ -67,9 +68,9 @@ path = "mslug.zip"
 input = "mslug-mvs-coin.toml"
 frames = 3000
 shot = [
-    { frame = 1400, name = "mission-1", hash = "" },
-    { frame = 2400, name = "play-2400", hash = "" },
-    { frame = 3000, name = "play-3000", hash = "" },
+    { frame = 1400, name = "mission-1", hash = "33a2473b6ec44309" },
+    { frame = 2400, name = "play-2400", hash = "c9b3569058cf9c5b" },
+    { frame = 3000, name = "play-3000", hash = "1cc07b21b505beed" },
 ]
 
 [[program]]
@@ -79,7 +80,7 @@ aes = true
 input = "mslug-aes-start.toml"
 frames = 3000
 shot = [
-    { frame = 1400, name = "mission-1", hash = "" },
-    { frame = 2400, name = "play-2400", hash = "" },
-    { frame = 3000, name = "play-3000", hash = "" },
+    { frame = 1400, name = "mission-1", hash = "b1a1492e91782b59" },
+    { frame = 2400, name = "play-2400", hash = "5097eaba8cdf44b2" },
+    { frame = 3000, name = "play-3000", hash = "2443a9c151f1c50c" },
 ]
