@@ -1,0 +1,22 @@
+# The M5 checkpoints on MVS: a coin, START, then A every 20 frames and a step right every 2 s
+# (it picks the first choices and plays). tests/golden.toml's *-mvs programs.
+[[step]]
+at = 1000
+buttons = ["COIN"]
+frames = 4
+[[step]]
+at = 1200
+buttons = ["START"]
+frames = 4
+[[step]]
+at = 1300
+buttons = ["A"]
+frames = 3
+every = 20
+until = 4000
+[[step]]
+at = 2000
+buttons = ["RIGHT"]
+frames = 30
+every = 120
+until = 4000

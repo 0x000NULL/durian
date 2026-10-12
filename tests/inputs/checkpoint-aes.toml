@@ -1,0 +1,18 @@
+# The M5 checkpoints on AES: START, then A every 20 frames (through the game's menus) and a step
+# right every 2 s. tests/golden.toml's *-aes programs.
+[[step]]
+at = 1000
+buttons = ["START"]
+frames = 4
+[[step]]
+at = 1100
+buttons = ["A"]
+frames = 3
+every = 20
+until = 4000
+[[step]]
+at = 2000
+buttons = ["RIGHT"]
+frames = 30
+every = 120
+until = 4000

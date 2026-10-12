@@ -84,3 +84,127 @@ shot = [
     { frame = 2400, name = "play-2400", hash = "5097eaba8cdf44b2" },
     { frame = 3000, name = "play-3000", hash = "2443a9c151f1c50c" },
 ]
+
+# M5: every exit title reaches play from a coin-up (MVS) and from the AES start
+# (tests/inputs/checkpoint-*.toml). Metal Slug's are mslug-mvs and mslug-aes above.
+
+# member select (MVS) / order select (AES), then the fight
+[[program]]
+name = "kof96-mvs"
+path = "kof96.zip"
+input = "checkpoint-mvs.toml"
+frames = 3000
+shot = [
+    { frame = 1500, name = "cp-1500", hash = "" },
+    { frame = 2200, name = "cp-2200", hash = "" },
+    { frame = 3000, name = "cp-3000", hash = "" },
+]
+
+# member select (MVS) / order select (AES), then the fight
+[[program]]
+name = "kof96-aes"
+path = "kof96.zip"
+aes = true
+input = "checkpoint-aes.toml"
+frames = 3000
+shot = [
+    { frame = 1500, name = "cp-1500", hash = "" },
+    { frame = 2200, name = "cp-2200", hash = "" },
+    { frame = 3000, name = "cp-3000", hash = "" },
+]
+
+# Stage 1's title, then the stage
+[[program]]
+name = "blazstar-mvs"
+path = "blazstar.zip"
+input = "checkpoint-mvs.toml"
+frames = 3000
+shot = [
+    { frame = 1500, name = "cp-1500", hash = "" },
+    { frame = 2200, name = "cp-2200", hash = "" },
+    { frame = 3000, name = "cp-3000", hash = "" },
+]
+
+# Stage 1's title, then the stage
+[[program]]
+name = "blazstar-aes"
+path = "blazstar.zip"
+aes = true
+input = "checkpoint-aes.toml"
+frames = 3000
+shot = [
+    { frame = 1500, name = "cp-1500", hash = "" },
+    { frame = 2200, name = "cp-2200", hash = "" },
+    { frame = 3000, name = "cp-3000", hash = "" },
+]
+
+# the first stage
+[[program]]
+name = "tophuntr-mvs"
+path = "tophuntr.zip"
+input = "checkpoint-mvs.toml"
+frames = 3000
+shot = [
+    { frame = 1500, name = "cp-1500", hash = "" },
+    { frame = 2200, name = "cp-2200", hash = "" },
+    { frame = 3000, name = "cp-3000", hash = "" },
+]
+
+# the first stage
+[[program]]
+name = "tophuntr-aes"
+path = "tophuntr.zip"
+aes = true
+input = "checkpoint-aes.toml"
+frames = 3000
+shot = [
+    { frame = 1500, name = "cp-1500", hash = "" },
+    { frame = 2200, name = "cp-2200", hash = "" },
+    { frame = 3000, name = "cp-3000", hash = "" },
+]
+
+# the first fight (frame 1500 is the intro's red flash)
+[[program]]
+name = "samsho2-mvs"
+path = "samsho2.zip"
+input = "checkpoint-mvs.toml"
+frames = 3000
+shot = [
+    { frame = 2200, name = "cp-2200", hash = "" },
+    { frame = 3000, name = "cp-3000", hash = "" },
+]
+
+# the first fight (frame 1500 is the intro's red flash)
+[[program]]
+name = "samsho2-aes"
+path = "samsho2.zip"
+aes = true
+input = "checkpoint-aes.toml"
+frames = 3000
+shot = [
+    { frame = 2200, name = "cp-2200", hash = "" },
+    { frame = 3000, name = "cp-3000", hash = "" },
+]
+
+# round 1, then the continue screen after the script loses
+[[program]]
+name = "pbobblen-mvs"
+path = "pbobblen.zip"
+input = "checkpoint-mvs.toml"
+frames = 1700
+shot = [
+    { frame = 1400, name = "cp-1400", hash = "" },
+    { frame = 1700, name = "cp-1700", hash = "" },
+]
+
+# round 1, then the continue screen after the script loses
+[[program]]
+name = "pbobblen-aes"
+path = "pbobblen.zip"
+aes = true
+input = "checkpoint-aes.toml"
+frames = 1700
+shot = [
+    { frame = 1400, name = "cp-1400", hash = "" },
+    { frame = 1700, name = "cp-1700", hash = "" },
+]
