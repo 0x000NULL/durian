@@ -6,6 +6,7 @@
 pub mod calls;
 pub mod card;
 pub mod softdip;
+pub mod ui;
 
 use crate::board::Board;
 use crate::cpu::m68k::M68k;
@@ -40,6 +41,8 @@ pub const IRQ3: u32 = 0xC0060C;
 pub const EXCEPTION: u32 = 0xC00612;
 /// The idle loop the BIOS parks the 68000 in: `STOP #$2000; BRA.S idle`.
 pub const IDLE: u32 = 0xC00700;
+/// The wait loop of the system ROM's own screens (`ui.rs`): `NOP; RTS`, re-armed each pass.
+pub const UI_WAIT: u32 = 0xC00720;
 /// Continuations: the HLE returns here after calling game code.
 pub const CONT_BASE: u32 = 0xC01000;
 pub const CONT_COUNT: u32 = 16;
@@ -115,7 +118,7 @@ pub fn trampolines() -> Vec<(u32, u16)> {
     ] {
         t.push((a, RTS));
     }
-    t.extend([(VBLANK, RTE), (TIMER, RTE), (IRQ3, RTE), (EXCEPTION, RTE)]);
+    t.extend([(VBLANK, RTE), (TIMER, RTE), (IRQ3, RTE), (EXCEPTION, RTE), (UI_WAIT, RTS)]);
     for k in 0..CONT_COUNT {
         t.push((CONT_BASE + 6 * k, RTS));
     }
@@ -195,11 +198,21 @@ pub struct Hle {
     pub crashed: Option<u32>,
     /// `--trace-bios`: every call, for diagnostics.
     pub trace: Option<Vec<String>>,
+    /// A system ROM screen in progress (`ui.rs`).
+    pub ui: Option<ui::Ui>,
 }
 
 impl Hle {
     pub fn new(country: u8) -> Hle {
-        Hle { phase: Phase::PowerOn, country, resume: [None; CONT_COUNT as usize], missing: Vec::new(), crashed: None, trace: None }
+        Hle {
+            phase: Phase::PowerOn,
+            country,
+            resume: [None; CONT_COUNT as usize],
+            missing: Vec::new(),
+            crashed: None,
+            trace: None,
+            ui: None,
+        }
     }
 
     /// Whether `pc` is an HLE trampoline.
@@ -229,6 +242,7 @@ impl Hle {
                 | TIMER
                 | IRQ3
                 | EXCEPTION
+                | UI_WAIT
         ) || (CONT_BASE..CONT_BASE + 6 * CONT_COUNT).contains(&pc) && (pc - CONT_BASE).is_multiple_of(6)
     }
 
@@ -260,7 +274,23 @@ impl Hle {
                 let answer = card::card(b, self.country);
                 self.log(|| format!("  card command {} NGH {:04X} sub {:04X} size {} -> {answer:02X}", args.0, args.1, args.2, args.3));
             }
-            CARD_ERROR => card::card_error(b, self.country),
+            CARD_ERROR => {
+                if let Some(task) = card::card_error(b, self.country) {
+                    self.log(|| format!("  screen {task:?}"));
+                    self.ui = Some(ui::Ui::open(b, task));
+                    Self::push32(cpu, b, UI_WAIT);
+                }
+            }
+            UI_WAIT => {
+                if let Some(mut u) = self.ui.take() {
+                    if u.step(b, self.country) {
+                        self.ui = Some(u);
+                        Self::push32(cpu, b, UI_WAIT);
+                    } else {
+                        u.close(b);
+                    }
+                }
+            }
             LSP_1ST => calls::lsp_1st(b),
             MESS_OUT => calls::mess_out(b),
             CONTROLLER_SETUP => calls::controller_setup(b),

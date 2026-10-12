@@ -1,0 +1,17 @@
+# cardui on an AES (tests/golden.toml): the load's message times out (frame 20 shows it); the
+# format question opens on NO (frame 250), LEFT moves to YES (frame 280), A formats; the big
+# save opens the full-card menu (frame 340), A deletes the first save to make room.
+[[step]]
+at = 260
+buttons = ["LEFT"]
+frames = 4
+
+[[step]]
+at = 300
+buttons = ["A"]
+frames = 4
+
+[[step]]
+at = 360
+buttons = ["A"]
+frames = 4

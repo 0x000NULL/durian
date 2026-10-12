@@ -106,12 +106,22 @@ BIOS_STATCHANGE and starts itself.
 | CREDIT_CHECK / CREDIT_DOWN | BIOS_CREDIT_DEC against $D00034/5 (MVS; AES: always enough) |
 | READ_CALENDAR / SETUP_CALENDAR | BIOS_YEAR..SECOND in BCD from and to the uPD4990A model (`rtc.rs`): the host clock in the window, a fixed date headless (COMPAT "The calendar") |
 | CARD ($C00468) | commands 0-7 on a 2 KiB 8-bit card in the documented format (header, directory, two FATs, 64-byte blocks), one card file per game |
-| CARD_ERROR ($C0046E) | the documented command/error table: a MESS_OUT message, or a silent format |
+| CARD_ERROR ($C0046E) | the documented command/error table: a message, a format (silent on MVS, a question on AES) or the full-card delete menu ("BIOS screens") |
 | HOW_TO_PLAY ($C00474) | M5 |
 | FIX_CLEAR ($C004C2) | fix map = tile $FF, columns 0 and 39 tile $20, palette 0 |
 | LSP_1ST ($C004C8) | SCB2 = $0FFF, SCB3 = 0, SCB4 = $BE00, sprite 0's map = tile $FF |
 | MESS_OUT ($C004CE) | the command interpreter (commands 0-D), from $10FF00 to BIOS_MESS_POINT, 5-deep sub-list stack |
 | CONTROLLER_SETUP ($C004D4) | standard controllers (status 1, or 3 for player 1 with the mahjong hard DIP) |
+
+## BIOS screens (`bios/ui.rs`)
+
+The system ROM's own screens run inside the game's call. The call returns into the `UI_WAIT`
+trampoline (`$C00720`, `NOP; RTS`); its dispatch steps the screen once a frame (reading the
+buttons, kicking the watchdog) and pushes `UI_WAIT` again until the screen is done, when the
+`RTS` returns to the game. The game's interrupts keep running. A screen saves the fix map, fix
+palettes 14-15 and REG_BRDFIX, draws with the SFIX's opaque font ($200-$27F), and restores
+them. CARD_ERROR's messages, format question and delete menu use it (COMPAT "Memory card");
+HOW_TO_PLAY will too.
 
 ## Settings (frontend)
 

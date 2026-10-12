@@ -18,6 +18,7 @@ the log block at $10E000 ("DLOG", a u16 big-endian length, text) and to the fix 
 | card | the memory card through the system ROM: CARD search (1), load (2) of its own save (NGH 0997, sub 0, a "DURIANCD" magic and a boot count), save (3), and CARD_ERROR formatting a blank card | **passes** (M3): boot counts 0, 1, 2 across reboots from the save file, on AES and MVS (`states.rs`, `a_memory_card_save_survives_a_reboot`) |
 | rtc | the MVS calendar: READ_CALENDAR reads the test date and counts seconds, SETUP_CALENDAR sets it across a year end; the raw uPD4990A lines (REG_RTCCTRL, REG_STATUS_A bits 6-7) read the time, set it and show the time pulse | **passes** (M5): 6/6 on MVS (`own_roms.rs`) |
 | dips | soft DIPs: its header describes a time, a count, choices and a page break; it logs BIOS_GAME_DIP. MVS: the defaults, then values edited in the backup RAM after a reboot, an out-of-range value as its default; AES: the defaults | **passes** (M5): `own_roms.rs` `dips_get_their_soft_dips`; the frontend's `a_soft_dip_edit_reaches_the_next_power_on` |
+| cardui | the system ROM's memory card screens: a load with no data (the message), a save on a blank card (formatted: silently on MVS, after a question on AES), a save too big for the card (the full-card menu) | **passes** (M5): `own_roms.rs` `the_card_screens_answer_as_the_player_chooses` (MVS delete and cancel, AES format and no, write-protected); screens in `tests/golden.toml` (`cardui-aes`) |
 
 ## CPU suites
 
@@ -166,8 +167,23 @@ fetches it.
   in place: $0001 means "sub 0 exists", and the byte, 0, is the sub it loads. The M3 rule (the
   high byte if non-zero, else the low byte) read that as sub 1 and answered $82
   (`card_saves.rs` fails on it).
-- **CARD_ERROR shows no messages.** On a save or username-save that answered $81 (unformatted)
-  or $83, it formats the card silently and re-runs the command. Other errors return unchanged.
+- **CARD_ERROR follows the wiki's SP-S2 table** (`ui.rs`, docs/HLE-BIOS.md "BIOS screens"):
+  - a load or user-name load with no data or a write-protected card: "NO DATA FOR THIS GAME.";
+  - a load on a broken FAT: "ERROR ON MEMORY CARD.";
+  - a save on an unformatted card or a broken FAT, or a user-name save on an unformatted card:
+    format and run it again, silently on an MVS; an AES asks ("FORMAT IT?", the cursor starting
+    on NO, LEFT/RIGHT and A; B is NO);
+  - a full card on a save: a menu of the card's saves (NGH-sub and data title). A deletes the
+    save under the cursor and retries the save; CANCEL or B gives up ($84 stays);
+  - a write-protected save, delete or user-name save: "MEMORY CARD WRITE PROTECTED.";
+  - anything else: nothing.
+
+  Messages close with A, B or START, or after 3 s. Buttons count only after 10 frames, so a
+  press still held from the game does not answer. The wiki gives no layout, so these screens
+  are Durian's own: Durian's opaque font in a box on the fix layer, fix palettes 14-15.
+- **The fix layer is the system ROM's while a screen shows.** REG_BRDFIX switches the whole fix
+  layer to the SFIX, so the game's fix text disappears until the screen closes. Its fix map,
+  the two palettes and the switch are restored exactly.
 - **The card is removable media.** Save states never include it, so a state load never rolls
   it back. The save file holds the card (2 KiB) and then the backup RAM (64 KiB).
 - **Commercial saves.** Blazing Star saves its 24-byte block (its title, then 4 bytes of its own)

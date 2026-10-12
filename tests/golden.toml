@@ -210,3 +210,19 @@ shot = [
     { frame = 1400, name = "cp-1400", hash = "832aba8bfc8a7d1e" },
     { frame = 1700, name = "cp-1700", hash = "d82dbb40ae37caf5" },
 ]
+
+# M5: the system ROM's memory card screens (tests/roms/cardui on an AES, tests/inputs/cardui-aes.toml):
+# the load's message, the format question on NO then YES, the full-card menu.
+[[program]]
+name = "cardui-aes"
+path = "tests/roms/bin/cardui.neo"
+in_repo = true
+aes = true
+input = "cardui-aes.toml"
+frames = 340
+shot = [
+    { frame = 20, name = "no-data", hash = "" },
+    { frame = 250, name = "format-no", hash = "" },
+    { frame = 280, name = "format-yes", hash = "" },
+    { frame = 340, name = "full-menu", hash = "" },
+]

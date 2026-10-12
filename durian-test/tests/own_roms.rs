@@ -155,3 +155,75 @@ fn dips_get_their_soft_dips() {
     let (_, line) = boot(false, Some(&second.nvram()));
     assert_eq!(line, "dips: 0130FFFF03FF02000001000000000000", "the defaults on an AES");
 }
+
+/// cardui (tests/roms/cardui): the system ROM's memory card screens. The harness answers each
+/// screen as a player would (`press` picks the buttons for the screen showing) and reads the
+/// answers the program logs after CARD_ERROR.
+fn cardui(mvs: bool, protect: bool, press: impl Fn(&durian_core::bios::ui::Task) -> &'static [&'static str]) -> (String, Vec<u8>) {
+    use durian_core::{NeoGeo, Settings};
+    let path = durian_test::workspace().join("tests/roms/bin/cardui.neo");
+    let mut ng = NeoGeo::with_settings(durian_test::open_cart(&path).unwrap(), Settings { mvs, country: 1 });
+    ng.board.card_write_protect = protect;
+    let mut step = 0;
+    for f in 0..1500u32 {
+        let buttons = match &ng.hle.ui {
+            // a press every 8 frames, held 4, once the screen has settled; one button of the list
+            // at a time, in order
+            Some(u) if u.frames >= 12 && f % 8 < 4 => {
+                let list = press(&u.task);
+                let name = list[step % list.len().max(1)];
+                if f % 8 == 3 {
+                    step += 1;
+                }
+                durian_core::input::bit(name).unwrap()
+            }
+            Some(_) => 0,
+            None => {
+                step = 0;
+                0
+            }
+        };
+        ng.set_input(buttons);
+        ng.run_frame();
+        if ng.guest_log().is_some_and(|l| l.contains("cardui: 1/1 passed")) {
+            break;
+        }
+    }
+    let log = ng.guest_log().unwrap_or_default();
+    let answers = log.lines().filter_map(|l| l.strip_prefix("cardui ")).collect::<Vec<_>>().join(", ");
+    assert_eq!(ng.watchdog_resets, 0);
+    (answers, ng.board.card.clone())
+}
+
+#[test]
+fn the_card_screens_answer_as_the_player_chooses() {
+    use durian_core::bios::card;
+    use durian_core::bios::ui::Task;
+    // MVS: the message closes with A; the save formats silently; the full card's first save goes
+    let (a, c) = cardui(true, false, |t| match t {
+        Task::DeleteMenu { .. } => &["A"],
+        _ => &["A"],
+    });
+    assert_eq!(a, "load: 81, save: 00, big: 00", "MVS, delete to make room");
+    let saves: Vec<(u8, u16, u8)> = card::saves(&c).iter().map(|&e| card::entry_of(&c, e)).collect();
+    assert_eq!(saves.iter().map(|s| (s.0, s.1)).collect::<Vec<_>>(), [(1, 0x0994)], "only the big save");
+    // MVS: cancel the menu
+    let (a, _) = cardui(true, false, |t| match t {
+        Task::DeleteMenu { .. } => &["B"],
+        _ => &["A"],
+    });
+    assert_eq!(a, "load: 81, save: 00, big: 84", "MVS, cancel");
+    // AES: YES formats (LEFT moves the cursor from NO), then delete to make room
+    let (a, _) = cardui(false, false, |t| match t {
+        Task::FormatAsk { yes: false, .. } => &["LEFT"],
+        _ => &["A"],
+    });
+    assert_eq!(a, "load: 81, save: 00, big: 00", "AES, format, delete");
+    // AES: NO leaves the card unformatted, and the big save asks again
+    let (a, c) = cardui(false, false, |_| &["A"]);
+    assert_eq!(a, "load: 81, save: 81, big: 81", "AES, no format");
+    assert!(c.iter().all(|&b| b == 0), "the card untouched");
+    // write-protected: the messages time out without a press
+    let (a, _) = cardui(true, true, |_| &["UP"]);
+    assert_eq!(a, "load: 81, save: 85, big: 85", "write-protected");
+}

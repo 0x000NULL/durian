@@ -7,10 +7,22 @@ pub mod lspc;
 /// Durian's 8x8 font in fix-tile format, tile = ASCII (scripts/make-font.py; MIT).
 pub static FONT: &[u8; 4096] = include_bytes!("font.bin");
 
-/// Durian's SFIX: the font in bank 0 of a 128 KiB fix ROM (the rest blank).
+/// The SFIX tile of the font's first opaque glyph: tiles $200-$27F are the font again with its
+/// transparent colour 0 drawn as colour 15, for the HLE's own screens (`bios/ui.rs`): text that
+/// stays readable over the game's sprites.
+pub const OPAQUE_FONT: u16 = 0x200;
+
+/// Durian's SFIX: the font in bank 0 of a 128 KiB fix ROM, the opaque font at
+/// [`OPAQUE_FONT`], the rest blank.
 pub fn sfix() -> Vec<u8> {
     let mut s = vec![0u8; 0x20000];
     s[..FONT.len()].copy_from_slice(FONT);
+    let at = OPAQUE_FONT as usize * 32;
+    for (i, &b) in FONT.iter().enumerate() {
+        let lo = if b & 0x0F == 0 { 0x0F } else { b & 0x0F };
+        let hi = if b & 0xF0 == 0 { 0xF0 } else { b & 0xF0 };
+        s[at + i] = hi | lo;
+    }
     s
 }
 

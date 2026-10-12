@@ -5,6 +5,7 @@
 //! number's size). The card is the board's 2 KiB 8-bit card: `Board::card[i]` is byte `i`.
 
 use super::ram;
+use super::ui::{Message, Task};
 use crate::board::{Board, CARD_SIZE};
 
 /// One block: the unit of the directory, the FATs and the saves.
@@ -260,17 +261,60 @@ fn run(b: &mut Board, cmd: u8, country: u8) -> u8 {
     }
 }
 
-/// CARD_ERROR: the errors the system ROM handles itself. A save (or a user name) on an
-/// unformatted card or a broken FAT formats the card (silently: an AES would ask first, COMPAT)
-/// and is run again; the other cases only show a message on the real system ROM, which the HLE
-/// leaves to the game (COMPAT).
-pub fn card_error(b: &mut Board, country: u8) {
+/// CARD_ERROR (wiki "CARD ERROR", the SP-S2 table): what the system ROM does for a command and
+/// its error. A save on an unformatted card (or a broken FAT), or a user-name save on an
+/// unformatted card, formats the card and runs the command again: silently on an MVS, after a
+/// question on an AES. A full card on a save opens the delete menu; the rest show a message.
+/// Returns the screen to open (`ui.rs`), if any.
+pub fn card_error(b: &mut Board, country: u8) -> Option<Task> {
     let cmd = b.read8(ram::CARD_COMMAND);
     let answer = b.read8(ram::CARD_ANSWER);
-    if matches!(cmd, 3 | 6) && matches!(answer, UNFORMATTED | FAT_ERROR) && b.card_inserted && !b.card_write_protect {
-        format(&mut b.card, country);
-        card(b, country);
+    match (cmd, answer) {
+        (2 | 7, UNFORMATTED | WRITE_PROTECTED) => Some(Task::Message(Message::NoData)),
+        (2, FAT_ERROR) => Some(Task::Message(Message::CardError)),
+        (3, UNFORMATTED | FAT_ERROR) | (6, UNFORMATTED) => {
+            if b.mvs {
+                format(&mut b.card, country);
+                card(b, country);
+                None
+            } else {
+                Some(Task::FormatAsk { yes: false, fat_error: answer == FAT_ERROR })
+            }
+        }
+        (3, FULL) => Some(Task::DeleteMenu { cursor: 0, entries: saves(&b.card) }),
+        (3 | 4 | 6, WRITE_PROTECTED) => Some(Task::Message(Message::WriteProtected)),
+        _ => None,
     }
+}
+
+/// The directory entries that hold a save, in directory order.
+pub fn saves(c: &[u8]) -> Vec<usize> {
+    (0..DIR_ENTRIES).filter(|&e| entry(c, e).0 != 0xFF).collect()
+}
+
+/// Directory entry `e`: its sub number, NGH and first block.
+pub fn entry_of(c: &[u8], e: usize) -> (u8, u16, u8) {
+    entry(c, e)
+}
+
+/// The data title of the save in entry `e` (its first 20 bytes, as command 5 reads them),
+/// printable, trimmed.
+pub fn title_of(c: &[u8], e: usize) -> String {
+    let blk = entry(c, e).2 as usize;
+    if !(FIRST_DATA..BLOCKS).contains(&blk) {
+        return String::new();
+    }
+    c[blk * BLOCK..blk * BLOCK + 20]
+        .iter()
+        .map(|&v| if (0x20..0x7F).contains(&v) { v as char } else { ' ' })
+        .collect::<String>()
+        .trim_end()
+        .to_string()
+}
+
+/// Deletes the save in directory entry `e` (the full-card menu).
+pub fn delete_entry(c: &mut [u8], e: usize) {
+    delete(c, e);
 }
 
 #[cfg(test)]
@@ -379,10 +423,13 @@ mod tests {
         b.card[FAT1_BLOCK * BLOCK + 9] = 0x33;
         b.card[FAT2_BLOCK * BLOCK + 10] = 0x44;
         assert_eq!(command(&mut b, 1, 0x0201, 0, 0, 0), FAT_ERROR);
-        // CARD_ERROR formats for a save, then the save goes through
+        // CARD_ERROR: an AES asks first; an MVS formats for a save, then the save goes through
         b.write8(0x100000, 9);
         assert_eq!(command(&mut b, 3, 0x0201, 0, 0x100000, 1), FAT_ERROR);
-        card_error(&mut b, 1);
+        assert_eq!(card_error(&mut b, 1), Some(Task::FormatAsk { yes: false, fat_error: true }));
+        assert_eq!(b.read8(ram::CARD_ANSWER), FAT_ERROR, "nothing done before the answer");
+        b.mvs = true;
+        assert_eq!(card_error(&mut b, 1), None);
         assert_eq!(b.read8(ram::CARD_ANSWER), OK);
         assert_eq!(command(&mut b, 2, 0x0201, 0, 0x101000, 1), OK);
         assert_eq!(b.read8(0x101000), 9);

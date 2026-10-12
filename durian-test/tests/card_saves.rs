@@ -1,8 +1,10 @@
 //! A memory card save in a commercial game (`DURIAN_ROMS`, local only): Blazing Star saves its
 //! 24-byte block (its title, then 4 bytes of its own) at the game over, onto a blank card that the
 //! system ROM's CARD_ERROR formats. Its next boot, from the save file, searches, finds and loads
-//! it, and does not save again. The M5 card debt; COMPAT "Memory card".
+//! it, and does not save again. The M5 card debt; COMPAT "Memory card". On an AES the
+//! system ROM asks before it formats; the harness answers YES.
 
+use durian_core::bios::ui::Task;
 use durian_core::{NeoGeo, Settings};
 use durian_test::InputScript;
 
@@ -25,15 +27,26 @@ fn session(mvs: bool, nvram: Option<&[u8]>, frames: u32) -> Session {
     ng.hle.trace = Some(Vec::new());
     let script = InputScript::load(&durian_test::workspace().join("tests/inputs/blazstar-coin.toml")).unwrap();
     let mut calls = Vec::new();
-    durian_test::run_with_input(&mut ng, &script, frames, |_, ng| {
+    for f in 0..frames {
+        // the script plays; a system ROM screen is answered as a player would: the AES format
+        // question LEFT to YES, then A
+        let buttons = match &ng.hle.ui {
+            Some(u) if u.frames >= 12 && f % 8 < 4 => match u.task {
+                Task::FormatAsk { yes: false, .. } => durian_core::input::LEFT,
+                _ => durian_core::input::A,
+            },
+            Some(_) => 0,
+            None => script.buttons(f).unwrap(),
+        };
+        ng.set_input(buttons);
+        ng.run_frame();
         let lines: Vec<String> = ng.hle.trace.as_mut().unwrap().drain(..).filter(|l| l.contains("card command")).collect();
         for l in lines {
             let start = (ng.board.read16(0x10FDC8) as u32) << 16 | ng.board.read16(0x10FDCA) as u32;
             let bytes = (0..24).map(|i| ng.board.read8(start + i)).collect();
             calls.push((l.trim().to_string(), bytes));
         }
-    })
-    .unwrap();
+    }
     Session { ng, calls }
 }
 

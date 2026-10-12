@@ -106,10 +106,12 @@ fn a_card_only_file_keeps_the_backup_ram() {
 }
 
 /// The M3 gate for the memory card: Durian's own `card` program saves through the system ROM's
-/// CARD call (formatting the blank card through CARD_ERROR), and after a reboot from the save
-/// file (a new machine, the player's next session) it loads that save back. On AES and on MVS.
+/// CARD call (formatting the blank card through CARD_ERROR: silently on MVS; an AES asks, and the
+/// player answers YES), and after a reboot from the save file (a new machine, the player's next
+/// session) it loads that save back. On AES and on MVS.
 #[test]
 fn a_memory_card_save_survives_a_reboot() {
+    use durian_core::bios::ui::Task;
     let path = durian_test::workspace().join("tests/roms/bin/card.neo");
     for mvs in [false, true] {
         let settings = Settings { mvs, country: 1 };
@@ -119,8 +121,20 @@ fn a_memory_card_save_survives_a_reboot() {
                 ng.load_nvram(n);
                 ng.reset();
             }
-            for _ in 0..30 {
+            for f in 0..300 {
+                // the AES format question: LEFT to YES, then A
+                let press = match &ng.hle.ui {
+                    Some(u) if u.frames >= 12 && f % 8 < 4 => match u.task {
+                        Task::FormatAsk { yes: false, .. } => durian_core::input::LEFT,
+                        _ => durian_core::input::A,
+                    },
+                    _ => 0,
+                };
+                ng.set_input(press);
                 ng.run_frame();
+                if f >= 30 && ng.hle.ui.is_none() && ng.guest_log().is_some_and(|l| l.contains("passed")) {
+                    break;
+                }
             }
             ng
         };
