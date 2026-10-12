@@ -56,6 +56,10 @@ pub struct Board {
     pub watchdog: u32,
     /// The RTC's serial lines (REG_RTCCTRL): data in, clock, strobe.
     pub rtc_ctrl: u8,
+    /// The calendar READ_CALENDAR reports, BCD: year, month, day, weekday, hour, minute, second.
+    pub rtc: [u8; 7],
+    /// 68000 clocks since power-on (the bus counts them).
+    pub clock: u64,
 }
 
 impl Board {
@@ -80,6 +84,8 @@ impl Board {
             card_unlock: [false; 2],
             watchdog: 0,
             rtc_ctrl: 0,
+            rtc: [0x26, 0x10, 0x12, 0x01, 0x12, 0x00, 0x00],
+            clock: 0,
         }
     }
 
@@ -345,6 +351,34 @@ impl Board {
             _ => self.lspc.pal_bank = set as usize,
         }
     }
+}
+
+/// The 68000's bus: every access is 4 clocks; the memory card adds 2 wait states (wiki "68k
+/// memory map"). ROMWAIT/PWAIT are 0 (COMPAT "68000 timing").
+impl crate::cpu::m68k::Bus for Board {
+    fn read_word(&mut self, addr: u32) -> u16 {
+        self.clock += 4 + wait(addr);
+        self.read16(addr)
+    }
+    fn read_byte(&mut self, addr: u32) -> u8 {
+        self.clock += 4 + wait(addr);
+        self.read8(addr)
+    }
+    fn write_word(&mut self, addr: u32, value: u16) {
+        self.clock += 4 + wait(addr);
+        self.write16(addr, value)
+    }
+    fn write_byte(&mut self, addr: u32, value: u8) {
+        self.clock += 4 + wait(addr);
+        self.write8(addr, value)
+    }
+    fn idle(&mut self, clocks: u32) {
+        self.clock += clocks as u64;
+    }
+}
+
+fn wait(addr: u32) -> u64 {
+    if (0x800000..0xC00000).contains(&(addr & 0xFF_FFFF)) { 2 } else { 0 }
 }
 
 #[cfg(test)]

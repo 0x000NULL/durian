@@ -200,7 +200,7 @@ pub fn write_png(ng: &NeoGeo, path: &Path) -> anyhow::Result<()> {
 
 /// One line on what was loaded.
 pub fn boot_line(ng: &NeoGeo) -> String {
-    let c = &ng.cart;
+    let c = &ng.board.cart;
     let ngh = c.header().map(|h| format!("NGH {:04X}", h.ngh)).unwrap_or_else(|| "no header".into());
     format!("{} \"{}\" {ngh}, {:.1} MB ({c:?})", c.name, c.title, c.bytes() as f64 / 1048576.0)
 }

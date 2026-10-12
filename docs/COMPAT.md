@@ -13,7 +13,7 @@ the log block at $10E000 ("DLOG", a u16 big-endian length, text) and to the fix 
 
 | Program | What it checks | Status |
 |---|---|---|
-| hello | the boot through the HLE BIOS (USER command 2), the fix layer, VBlank. The app golden | loads (M0); boots at M1 |
+| hello | the boot through the HLE BIOS (USER command 0, SYSTEM_RETURN, command 2), the fix layer, VBlank. The app golden | **passes** (M1): 2/2 on MVS and AES, the text on the fix layer, its VBlank counter running (`durian-test/tests/boot.rs`) |
 
 ## CPU suites
 
@@ -85,3 +85,21 @@ fetches it.
 - **Timers.** A takes 144 x (1024 - TA) master clocks and B takes 2304 x (256 - TB). A flag sets
   only when its IRQ is enabled; /IRQ = either flag. The busy bit always reads 0.
 - **Resampling.** Every 55.5 kHz tick is box-averaged into the 44.1 kHz frame it falls in.
+
+## HLE BIOS (choices; docs/HLE-BIOS.md)
+
+- **The eye-catcher is skipped.** A header $114 of 0 asks the system ROM to draw the NEO-GEO
+  logo; Durian has no logo animation and goes straight to the demo. AES command 1 (the game's
+  own logo) is not issued yet.
+- **SR on USER calls.** Commands 0 and 1 run at $2700 (interrupts off, as the wiki's command-0
+  notes imply); commands 2 and 3 run at $2000. The stack is reset to $10F300 for each.
+- **SM1 is not emulated.** The cart's M1 runs from power-on; the boot sends the Z80 no command
+  (no slot switch on a one-slot board). The Z80 bank windows start on the linear mapping.
+- **Coins.** With one coin chute (hard DIP 2 off, the default), every coin feeds player 1's
+  counter ($D00034), and both players start from it. Free play is hard DIP 7.
+- **Leaving the demo.** A coin during command 2 calls COIN_SOUND, then DEMO_END. When DEMO_END
+  returns, the BIOS leaves the demo itself (SYSTEM_RETURN's path): command 3 if there are
+  credits, else command 2 again. Checked against the exit titles at M3/M5.
+- **Watchdog.** More than 8 frames without a kick resets the machine (the wiki's ~8 frames).
+- **68000 wait states.** ROMWAIT/PWAIT are 0; the memory card adds 2 per access.
+- **Raster timer.** It runs a line at a time (384 pixels); sub-line timing is M7.

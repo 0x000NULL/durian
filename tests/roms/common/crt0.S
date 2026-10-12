@@ -10,8 +10,8 @@
         .set BIOS_USER_MODE,    0x10FDAF
         .set REG_DIPSW,         0x300001
         .set REG_IRQACK,        0x3C000C
-        /* crt state below the system ROM's RAM ($10F300+) */
-        .set CRT_MAGIC,         0x10F2FC
+        /* crt state: after the log ($10E000) and the backup block ($10E800-$10E80F), clear of the stack */
+        .set CRT_MAGIC,         0x10E810
 
         .section .vectors, "ax"
         .long   0x0010F300              /* initial SSP */

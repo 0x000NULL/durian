@@ -28,6 +28,18 @@ struct Args {
     /// Expected frame hash (16 hex digits); a mismatch exits 1.
     #[arg(long)]
     expect: Option<String>,
+    /// Print the guest's self-check log (Durian's test programs) at the end.
+    #[arg(long)]
+    log: bool,
+    /// Log every HLE BIOS call.
+    #[arg(long)]
+    trace_bios: bool,
+    /// AES instead of MVS.
+    #[arg(long)]
+    aes: bool,
+    /// Print the 68000's state at the end.
+    #[arg(long)]
+    cpu: bool,
 }
 
 fn main() -> ExitCode {
@@ -43,7 +55,12 @@ fn main() -> ExitCode {
 }
 
 fn run(args: &Args) -> anyhow::Result<bool> {
-    let mut ng = durian_test::open(&args.cart)?;
+    let cart = durian_test::open_cart(&args.cart)?;
+    let settings = durian_core::Settings { mvs: !args.aes, ..Default::default() };
+    let mut ng = durian_core::NeoGeo::with_settings(cart, settings);
+    if args.trace_bios {
+        ng.hle.trace = Some(Vec::new());
+    }
     println!("{}", durian_test::boot_line(&ng));
     if args.boot {
         return Ok(true);
@@ -69,6 +86,37 @@ fn run(args: &Args) -> anyhow::Result<bool> {
     })?;
     if let Some(e) = shot_err {
         return Err(e);
+    }
+    if let Some(t) = &ng.hle.trace {
+        for l in t {
+            println!("bios: {l}");
+        }
+    }
+    if let Some(at) = ng.hle.crashed {
+        println!("bios: the guest raised an exception (pc {at:06X})");
+    }
+    if !ng.hle.missing.is_empty() {
+        println!("bios: calls not implemented: {:X?}", ng.hle.missing);
+    }
+    if ng.watchdog_resets > 0 {
+        println!("watchdog resets: {}", ng.watchdog_resets);
+    }
+    if args.log {
+        print!("{}", ng.guest_log().unwrap_or_else(|| "(no guest log)\n".into()));
+    }
+    if args.cpu {
+        let c = &ng.cpu;
+        println!(
+            "68000: pc {:06X} sr {:04X} a7 {:06X} d0 {:08X} a0 {:06X} {} instructions{}{}",
+            c.instruction_pc(),
+            c.sr,
+            c.a[7],
+            c.d[0],
+            c.a[0],
+            c.instructions,
+            if c.stopped { " (stopped)" } else { "" },
+            if c.halted { " (halted)" } else { "" }
+        );
     }
     let hash = durian_test::frame_hash(&ng);
     println!("frame {}: {hash:016x}", args.frames);

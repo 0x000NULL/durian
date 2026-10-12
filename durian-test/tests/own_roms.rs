@@ -41,11 +41,11 @@ fn own_roms_are_current() {
 #[test]
 fn hello_loads() {
     let ng = durian_test::open(&durian_test::workspace().join("tests/roms/bin/hello.neo")).unwrap();
-    let h = ng.cart.header().expect("header");
+    let h = ng.board.cart.header().expect("header");
     assert_eq!(h.ngh, 0x0999);
-    assert_eq!(h.p_size as usize, ng.cart.p.len());
+    assert_eq!(h.p_size as usize, ng.board.cart.p.len());
     // the S ROM is Durian's font
-    assert_eq!(&ng.cart.s[..4096], include_bytes!("../../durian-core/src/video/font.bin"));
+    assert_eq!(&ng.board.cart.s[..4096], include_bytes!("../../durian-core/src/video/font.bin"));
 }
 
 /// hello's M1 (tests/roms/common/m1.s) through the sound board: it echoes commands with bit 7
@@ -54,7 +54,7 @@ fn hello_loads() {
 fn hello_m1_answers_the_handshake() {
     use durian_core::sound::Sound;
     let ng = durian_test::open(&durian_test::workspace().join("tests/roms/bin/hello.neo")).unwrap();
-    let m = &ng.cart.m;
+    let m = &ng.board.cart.m;
     let mut s = Sound::new();
     let mut audio = Vec::new();
     s.run(2000, m, &[], &[], &mut audio);

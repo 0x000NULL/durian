@@ -25,8 +25,8 @@ void game_main(void)
     BACKDROP = INK;
     fix_clear();
     fix_print(17, 2, 1, "DURIAN");
-    check(BIOS_USER_REQUEST >= 2, "booted through USER (command 2 or 3)");
-    check(vblank_count == 0 || vblank_count < 1000, "VBlank count sane");
+    check(BIOS_USER_REQUEST >= 2, "booted through USER cmd 2/3");
+    check(BIOS_SYSTEM_MODE & 0x80, "the game owns VBlank");
     done("hello");
     fix_print(10, 27, 0, "Hello from Durian");
     char buf[8];
