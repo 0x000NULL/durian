@@ -88,15 +88,14 @@ never runs half-decrypted.
 | `pcm2_*` | 7 | mslug4, rotd, pnyaa | NEO-PCM2: the V ROMs encrypted |
 | `k2k2_*` | 10 | kof2002, matrim, samsho5, samsh5sp | the KOF 2002 family: CMC50 and PCM2 together, with a P scramble |
 | `pvc_*` | 5 | mslug5, svc, kof2003 | NEO-PVC: P banking and protection, plus CMC50 and PCM2 |
-| `rom_*` | 7 | fatfury2, ssideki, kof98, mslugx | a protection device on an otherwise plain cart (a PAL, or the KOF '98 P overlay) |
+| `rom_*` | 7 | fatfury2, ssideki, kof98, mslugx | a protection device on an otherwise plain cart (KOF '98's PROGSF1 board unscrambles and overlays the P1 ROM through a CPLD: the wiki's KOF '98 page) |
 | `mcu` area | 4 | ridhero, lbowling, trally | a protection microcontroller |
 
-**86 of 307 sets are refused, by design, until after v1.0.** Most of those are not hardware
-Durian lacks the documentation for: the wiki describes NEO-CMC, NEO-SMA and NEO-PVC. They are
-post-v1.0 because each is a decryption or protection model of its own, and the plan puts them
-there. A `.neo` made by NeoBuilder stores such a cart already decrypted (ROM-FORMAT.md), so
-those will be the first to run, through the plain path, with the `rom_*` protection devices.
-The simplest of these is the KOF '98 P overlay.
+**86 of 307 sets are refused, by design, until after v1.0.** The wiki has pages for NEO-CMC,
+NEO-SMA, NEO-PVC and NEO-PCM2 ("Copy protection" links them), so the documentation is there.
+They are post-v1.0 because each is a decryption or protection model of its own, and the plan
+puts them there. A `.neo` made by NeoBuilder stores such a cart already decrypted
+(ROM-FORMAT.md), so those are likely to be the first to run, through the plain path.
 
 ## Choices where the documentation is open
 
