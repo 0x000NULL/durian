@@ -3,6 +3,7 @@
 //! `durian-test` CLI and the integration tests.
 
 pub mod cpm;
+pub mod test_sets;
 
 use durian_core::cart::set::{SetDb, assemble_generic, is_bios_set};
 use durian_core::cart::{Cart, CartError, neo};

@@ -14,6 +14,10 @@ path = "src/lib.rs"
 name = "durian-test"
 path = "src/main.rs"
 
+[[bin]]
+name = "durian-make-test-sets"
+path = "src/bin/make-test-sets.rs"
+
 [dependencies]
 durian-core = { path = "../durian-core", features = ["savestate"] }
 anyhow = "1"
