@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="504" height="300" viewBox="0 0 504 300" fill="none" stroke="#1A1A1A" stroke-width="1.5">
+  <!-- Settings > Controls: a Neo Geo home pad, drawn for Durian like a manual (no logos, no
+       marks): the joystick on the left, A B C D in an arc on the right, SELECT and START on top.
+       Leader lines end at x=126 (the joystick's keycaps end there) and x=378 (right callouts
+       start there). Callout rows, top y of each 22px keycap row: Joystick 124 (label) / 146
+       (keys); right SELECT 20, START 56, D 92, C 128, B 164, A 200 (top to bottom as they sit on
+       the pad, so no leader crosses another), then the cabinet's COIN 236 and SERVICE 272 with
+       no leader. Red dots mark the button each leader points at. -->
+  <path d="M164 70C164 62 170 58 178 58L326 58C334 58 340 62 342 70L366 182C368 194 362 200 352 200L154 200C144 200 138 194 140 182Z" fill="#F4EFE3"/>
+  <circle cx="190" cy="140" r="26" fill="#E7E0CF"/>
+  <circle cx="190" cy="140" r="9" stroke-width="1.2"/>
+  <path d="M190 140L184 112" stroke-width="3"/>
+  <circle cx="183" cy="108" r="12" fill="#F4EFE3"/>
+  <circle cx="268" cy="156" r="10"/>
+  <circle cx="294" cy="146" r="10"/>
+  <circle cx="320" cy="138" r="10"/>
+  <circle cx="345" cy="132" r="10"/>
+  <rect x="268" y="80" width="20" height="7" rx="3.5"/>
+  <rect x="298" y="80" width="20" height="7" rx="3.5"/>
+  <g stroke-width="1">
+    <path d="M176 112 L126 157"/>
+    <path d="M278 80 L378 31"/><path d="M314 80 L378 67"/><path d="M355 132 L378 103"/>
+    <path d="M322 148 L378 139"/><path d="M296 156 L378 175"/><path d="M270 166 L378 211"/>
+  </g>
+  <g fill="#C8322A" stroke="none">
+    <circle cx="176" cy="112" r="2.6"/>
+    <circle cx="278" cy="80" r="2.6"/><circle cx="314" cy="80" r="2.6"/><circle cx="355" cy="132" r="2.6"/>
+    <circle cx="322" cy="148" r="2.6"/><circle cx="296" cy="156" r="2.6"/><circle cx="270" cy="166" r="2.6"/>
+  </g>
+</svg>

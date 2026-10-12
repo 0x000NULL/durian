@@ -85,8 +85,7 @@ fn lspc_passes_its_checks() {
     // the dark-bit swatches (row 4, y 200): checkerboards of a colour with and without the dark
     // bit, which clears the shared LSB of the 6-bit DAC, so each half is 4 levels darker
     let colours = |x0: usize| {
-        let mut c: Vec<u32> =
-            (200..216).flat_map(|y| (x0..x0 + 16).map(move |x| (x, y))).map(|(x, y)| ng.frame[y * 320 + x]).collect();
+        let mut c: Vec<u32> = (200..216).flat_map(|y| (x0..x0 + 16).map(move |x| (x, y))).map(|(x, y)| ng.frame[y * 320 + x]).collect();
         c.sort();
         c.dedup();
         c
