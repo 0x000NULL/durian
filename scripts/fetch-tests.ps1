@@ -4,6 +4,7 @@
   (which CI runs).
 
   - SingleStepTests/z80 (MIT) at scripts/sst-z80-pin.txt -> $DURIAN_TESTS_DIR/z80 (1.3 GB unpacked)
+  - SingleStepTests/m68000 (MIT) at scripts/sst-m68k-pin.txt -> $DURIAN_TESTS_DIR/m68000 (132 MB)
   - zexdoc.com / zexall.com (Frank D. Cringle, GPL-2.0) from agn453/ZEXALL at a pinned commit,
     SHA-256 checked -> $DURIAN_TESTS_DIR/zex
 
@@ -53,6 +54,20 @@ foreach ($name in $zex.Keys) {
     $got = (Get-FileHash $p -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($got -ne $zex[$name]) { Remove-Item $p; throw "${name}: checksum mismatch ($got)" }
     Write-Host "${name}: $zexCommit"
+}
+
+$m68k = (Get-Content (Join-Path $here 'sst-m68k-pin.txt') -TotalCount 1).Trim()
+$m68kDir = Join-Path $TestsDir 'm68000'
+if (-not (Test-Path (Join-Path $m68kDir '.git'))) {
+    git init -q $m68kDir
+    git -C $m68kDir remote add origin https://github.com/SingleStepTests/m68000.git
+}
+if ((git -C $m68kDir rev-parse -q --verify HEAD 2>$null) -ne $m68k) {
+    git -C $m68kDir fetch -q --depth 1 origin $m68k
+    git -C $m68kDir checkout -q --detach FETCH_HEAD
+    Write-Host "m68000 SST: $m68k"
+} else {
+    Write-Host 'm68000 SST: cached'
 }
 
 Write-Host ""

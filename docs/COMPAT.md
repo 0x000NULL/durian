@@ -21,7 +21,7 @@ the log block at $10E000 ("DLOG", a u16 big-endian length, text) and to the fix 
 |---|---|
 | SingleStepTests/z80 (1604 files) | 1,604,000 / 1,604,000 (Cherry's Z80, copied at cf478f3). The per-T-state bus pins are not compared: the Z80 ticks whole bus cycles |
 | zexdoc, zexall | all 67 groups OK |
-| SingleStepTests/680x0 (68000) | pending: Plum's 68000 |
+| SingleStepTests/m68000 (127 files) | 317,500 / 317,500 with `DURIAN_SST_FULL=1`, bus transactions included (Plum's 68000, copied at b83bf89); CI runs the first 1000 of each file |
 
 ## Public test programs and homebrew
 
