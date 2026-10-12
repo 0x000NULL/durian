@@ -72,3 +72,14 @@ fn hello_m1_answers_the_handshake() {
     s.run(2000, m, &[], &[], &mut audio);
     assert_eq!(s.reply, 0xA2, "answers again after the reset");
 }
+
+/// lspc (tests/roms/lspc) passes its own checks: the VRAM ports, the raster counter, VBlank's line,
+/// auto-animation and the timer IRQ. Its screen is a golden (tests/golden.toml).
+#[test]
+fn lspc_passes_its_checks() {
+    let ng = durian_test::run(&durian_test::workspace().join("tests/roms/bin/lspc.neo"), 400).unwrap();
+    let log = ng.guest_log().expect("lspc wrote its log");
+    assert!(log.contains("lspc: 6/6 passed"), "{log}");
+    assert!(!log.contains("FAIL"), "{log}");
+    assert_eq!(ng.watchdog_resets, 0);
+}

@@ -31,6 +31,9 @@ CFLAGS="-m68000 -Os -ffreestanding -fno-builtin -nostdlib -Wall -Werror -fomit-f
 "$LD80" -i "$WORK/m1.ihx" "$WORK/m1.rel" >/dev/null
 $OBJCOPY -I ihex -O binary --gap-fill 0xff --pad-to 0x20000 "$WORK/m1.ihx" "$WORK/m1.bin"
 
+# generated sources must match their generators
+python3 "$ROOT/scripts/make-lspc-tiles.py" --check
+
 for dir in "$ROOT"/tests/roms/*/; do
     name=$(basename "$dir")
     case $name in common|bin) continue ;; esac
@@ -60,7 +63,7 @@ done
 cd "$ROOT"
 {
     find tests/roms -type f ! -path 'tests/roms/bin/*' | LC_ALL=C sort | xargs sha256sum
-    find durian-core/src/video/font.bin scripts/build-test-roms.sh scripts/pack-neo.py scripts/rom-toolchain-pin.txt | LC_ALL=C sort | xargs sha256sum
+    find durian-core/src/video/font.bin scripts/build-test-roms.sh scripts/make-lspc-tiles.py scripts/pack-neo.py scripts/rom-toolchain-pin.txt | LC_ALL=C sort | xargs sha256sum
     find tests/roms/bin -name '*.neo' | LC_ALL=C sort | xargs sha256sum
 } > tests/roms/bin/MANIFEST
 rm -rf "$WORK"

@@ -122,6 +122,7 @@ vblank:
 
 timer:
         move.w  #2,REG_IRQACK
+        addq.l  #1,timer_count
         rte
 
 irq3:
@@ -144,4 +145,7 @@ wait_vblank:
         .even
         .global vblank_count
 vblank_count:
+        .space  4
+        .global timer_count
+timer_count:
         .space  4

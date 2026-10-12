@@ -14,6 +14,7 @@ the log block at $10E000 ("DLOG", a u16 big-endian length, text) and to the fix 
 | Program | What it checks | Status |
 |---|---|---|
 | hello | the boot through the HLE BIOS (USER command 0, SYSTEM_RETURN, command 2), the fix layer, VBlank. The app golden | **passes** (M1): 2/2 on MVS and AES, the text on the fix layer, its VBlank counter running (`durian-test/tests/boot.rs`) |
+| lspc | the VRAM ports and modulo, the raster counter, VBlank's line, auto-animation, the timer IRQ (every 16 lines, repeating). Its screen: flips, a sticky chain with a half-width link, horizontal shrink 0-F, vertical shrink $FF-$1F, the 4- and 8-tile auto-animation, dark-bit swatches. Tiles from `scripts/make-lspc-tiles.py` | **passes** (M2): 6/6 (`own_roms.rs`); screen shots awaiting review in `tests/golden.toml` |
 
 ## CPU suites
 
@@ -32,11 +33,11 @@ fetches it.
 
 | Title | Set | Loads (M0) | Notes |
 |---|---|---|---|
-| Metal Slug | mslug | yes: NGH 0201, P 2 MB (P1 halves swapped) | |
-| Samurai Shodown II | samsho2 | yes: NGH 0063, P 2 MB | |
-| The King of Fighters '96 | kof96 | yes: NGH 0214, P 3 MB | |
-| Blazing Star | blazstar | yes: NGH 0239, P 3 MB | |
-| Puzzle Bobble | pbobblen | yes: NGH 0083, P 512 KB | |
+| Metal Slug | mslug | yes: NGH 0201, P 2 MB (P1 halves swapped) | M2: the attract loop runs (the shell impact at frame 550, the title at 900). The grey crack through the logo is the impact crater's art: the logo lands over it (frame 550 shows the crater alone); 38 sprites on that line, the background sprite showing through the logo tiles' own transparent pixels |
+| Samurai Shodown II | samsho2 | yes: NGH 0063, P 2 MB | M2: the intro text scroll runs (frames 600, 900) |
+| The King of Fighters '96 | kof96 | yes: NGH 0214, P 3 MB | one watchdog reset during the boot (open, M7) |
+| Blazing Star | blazstar | yes: NGH 0239, P 3 MB | one watchdog reset during the boot (open, M7). "iNSERT COIN(S)" is the game's own font: ASCII tile codes in palette 6 from the cart's 256 KB S ROM |
+| Puzzle Bobble | pbobblen | yes: NGH 0083, P 512 KB | M2: the title (frames 300, 900) |
 | Top Hunter | tophuntr | yes: NGH 0046, P 2 MB | |
 
 ## Choices where the documentation is open
