@@ -5,6 +5,7 @@
 //! the contact sheet). A shot with `hash = ""` is awaiting review: it is recorded, never compared,
 //! and listed in the output so it cannot be mistaken for a passing golden.
 
+use durian_core::{NeoGeo, Settings};
 use durian_test::InputScript;
 use std::path::Path;
 
@@ -22,6 +23,9 @@ struct Program {
     path: String,
     #[serde(default)]
     in_repo: bool,
+    /// The AES (home) system instead of the MVS.
+    #[serde(default)]
+    aes: bool,
     input: Option<String>,
     frames: u32,
     shot: Vec<Shot>,
@@ -63,7 +67,8 @@ fn golden_screenshots() {
             Some(i) => InputScript::load(&root.join("tests/inputs").join(i)).unwrap(),
             None => InputScript::default(),
         };
-        let mut ng = durian_test::open(&base.join(Path::new(&p.path))).unwrap_or_else(|e| panic!("{}: {e:#}", p.name));
+        let cart = durian_test::open_cart(&base.join(Path::new(&p.path))).unwrap_or_else(|e| panic!("{}: {e:#}", p.name));
+        let mut ng = NeoGeo::with_settings(cart, Settings { mvs: !p.aes, ..Default::default() });
         durian_test::run_with_input(&mut ng, &script, p.frames, |f, ng| {
             for s in p.shot.iter().filter(|s| s.frame == f) {
                 let got = format!("{:016x}", durian_test::frame_hash(ng));

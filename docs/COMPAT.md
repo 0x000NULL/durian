@@ -14,7 +14,8 @@ the log block at $10E000 ("DLOG", a u16 big-endian length, text) and to the fix 
 | Program | What it checks | Status |
 |---|---|---|
 | hello | the boot through the HLE BIOS (USER command 0, SYSTEM_RETURN, command 2), the fix layer, VBlank. The app golden | **passes** (M1): 2/2 on MVS and AES, the text on the fix layer, its VBlank counter running (`durian-test/tests/boot.rs`) |
-| lspc | the VRAM ports and modulo, the raster counter, VBlank's line, auto-animation, the timer IRQ (every 16 lines, repeating). Its screen: flips, a sticky chain with a half-width link, horizontal shrink 0-F, vertical shrink $FF-$1F, the 4- and 8-tile auto-animation, dark-bit swatches. Tiles from `scripts/make-lspc-tiles.py` | **passes** (M2): 6/6 (`own_roms.rs`); screen shots awaiting review in `tests/golden.toml` |
+| lspc | the VRAM ports and modulo, the raster counter, VBlank's line, auto-animation, the timer IRQ (every 16 lines, repeating). Its screen: flips, a sticky chain with a half-width link, horizontal shrink 0-F, vertical shrink $FF-$1F, the 4- and 8-tile auto-animation, dark-bit swatches. Tiles from `scripts/make-lspc-tiles.py` | **passes** (M2): 6/6 (`own_roms.rs`); screen pinned in `tests/golden.toml` |
+| card | the memory card through the system ROM: CARD search (1), load (2) of its own save (NGH 0997, sub 0, a "DURIANCD" magic and a boot count), save (3), and CARD_ERROR formatting a blank card | **passes** (M3): boot counts 0, 1, 2 across reboots from the save file, on AES and MVS (`states.rs`, `a_memory_card_save_survives_a_reboot`) |
 
 ## CPU suites
 
@@ -33,12 +34,12 @@ fetches it.
 
 | Title | Set | Loads (M0) | Notes |
 |---|---|---|---|
-| Metal Slug | mslug | yes: NGH 0201, P 2 MB (P1 halves swapped) | M2: the attract loop runs (the shell impact at frame 550, the title at 900). The grey crack through the logo is the impact crater's art: the logo lands over it (frame 550 shows the crater alone); 38 sprites on that line, the background sprite showing through the logo tiles' own transparent pixels |
-| Samurai Shodown II | samsho2 | yes: NGH 0063, P 2 MB | M2: the intro text scroll runs (frames 600, 900) |
-| The King of Fighters '96 | kof96 | yes: NGH 0214, P 3 MB | one watchdog reset during the boot (open, M7) |
-| Blazing Star | blazstar | yes: NGH 0239, P 3 MB | one watchdog reset during the boot (open, M7). "iNSERT COIN(S)" is the game's own font: ASCII tile codes in palette 6 from the cart's 256 KB S ROM |
-| Puzzle Bobble | pbobblen | yes: NGH 0083, P 512 KB | M2: the title (frames 300, 900) |
-| Top Hunter | tophuntr | yes: NGH 0046, P 2 MB | |
+| Metal Slug | mslug | yes: NGH 0201, P 2 MB (P1 halves swapped) | M3: playable from a coin-up on MVS (COIN, CREDIT 01, START: Mission 1) and from the AES start (START, then A at the menu). Calls CARD load (2) at game start. M2: the attract loop runs (the shell impact at frame 550, the title at 900). The grey crack through the logo is the impact crater's art: the logo lands over it (frame 550 shows the crater alone); 38 sprites on that line, the background sprite showing through the logo tiles' own transparent pixels |
+| Samurai Shodown II | samsho2 | yes: NGH 0063, P 2 MB | M2: the intro text scroll runs (frames 600, 900). Calls CARD load (2) at game start |
+| The King of Fighters '96 | kof96 | yes: NGH 0214, P 3 MB | one watchdog reset during the boot (open, M7). Playable on AES. Calls CARD load (2) at game start; its "SAVE RECORD?" task ($1F16, entered from $54642, $58A3C, $6218A) checks the card-detect bits and compares against a record, so it most likely saves on a new high score. Not reached by scripted play |
+| Blazing Star | blazstar | yes: NGH 0239, P 3 MB | one watchdog reset during the boot (open, M7). "iNSERT COIN(S)" is the game's own font: ASCII tile codes in palette 6 from the cart's 256 KB S ROM. Calls CARD search (1) and CARD_ERROR |
+| Puzzle Bobble | pbobblen | yes: NGH 0083, P 512 KB | M2: the title (frames 300, 900). Calls CARD search (1) |
+| Top Hunter | tophuntr | yes: NGH 0046, P 2 MB | Calls CARD load (2) at game start |
 
 ## Choices where the documentation is open
 
@@ -108,3 +109,25 @@ fetches it.
 - **Watchdog.** More than 8 frames without a kick resets the machine (the wiki's ~8 frames).
 - **68000 wait states.** ROMWAIT/PWAIT are 0; the memory card adds 2 per access.
 - **Raster timer.** It runs a line at a time (384 pixels); sub-line timing is M7.
+- **The AES start.** On AES, START during command 2 or 3 calls PLAYER_START with the start
+  flags alone: no credits are needed or counted. Coins are counted on MVS only.
+
+## Memory card (the HLE CARD and CARD_ERROR calls; `bios/card.rs`)
+
+- **The 2 KiB card's layout.** Durian picked a layout of 32 blocks of 64 bytes. Block 0 is the
+  header. Blocks 1-2 are the directory (32 entries). Block 3 is FAT1, block 4 is FAT2 (a copy),
+  and blocks 5-31 are data. Games only see the card through the system ROM's calls, so the
+  layout only has to stay stable between Durian sessions. A card written by real hardware is
+  not expected to read.
+- **The header.** "NEO-GEO" plus $80, in every other byte from $20; the CARD_SIZE word $1000; the
+  region byte at $30. A FAT's checksum is the wrapping sum of its 32 bytes; a mismatch answers
+  $83 (FAT error).
+- **BIOS_CARD_SUB.** Some games write the sub number as a byte, which shows as $0100 (KOF '96).
+  Durian takes the high byte when it is non-zero, otherwise the low byte.
+- **CARD_ERROR shows no messages.** On a save or username-save that answered $81 (unformatted)
+  or $83, it formats the card silently and re-runs the command. Other errors return unchanged.
+- **The card is removable media.** Save states never include it, so a state load never rolls
+  it back. The save file holds the card (2 KiB) and then the backup RAM (64 KiB).
+- **Commercial saves.** Metal Slug, KOF '96, Samurai Shodown II and Top Hunter load at game
+  start, and Blazing Star and Puzzle Bobble search. No commercial save was reached by scripted
+  play (PROGRESS). The gate is met by `tests/roms/card`.

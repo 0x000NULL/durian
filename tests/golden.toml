@@ -1,6 +1,7 @@
 # Screenshot goldens: each program runs with its input script from tests/inputs/, and the picture's
 # xxh3 (durian_test::frame_hash) at each shot frame must match. A hash is pinned only after the
 # reviewer has reviewed the PNG (`DURIAN_GOLDEN_RECORD=1` writes them to target/golden/);
+# `aes = true` runs the AES; `input` is a script in tests/inputs.
 # `hash = ""` means awaiting review (recorded, never compared). PNGs are never committed.
 # `path` is relative to DURIAN_ROMS (local only; skipped when unset), or to the repository with
 # `in_repo = true` (Durian's own programs in tests/roms/bin).
@@ -56,4 +57,29 @@ frames = 900
 shot = [
     { frame = 600, name = "attract-600", hash = "dff290562fb11376" },
     { frame = 900, name = "attract-900", hash = "d70be77ac0b0724c" },
+]
+
+# M3: Metal Slug played from a coin-up (MVS) and from the AES start (tests/inputs). Mission 1's
+# banner, the heavy machine gun, the helicopter.
+[[program]]
+name = "mslug-mvs"
+path = "mslug.zip"
+input = "mslug-mvs-coin.toml"
+frames = 3000
+shot = [
+    { frame = 1400, name = "mission-1", hash = "" },
+    { frame = 2400, name = "play-2400", hash = "" },
+    { frame = 3000, name = "play-3000", hash = "" },
+]
+
+[[program]]
+name = "mslug-aes"
+path = "mslug.zip"
+aes = true
+input = "mslug-aes-start.toml"
+frames = 3000
+shot = [
+    { frame = 1400, name = "mission-1", hash = "" },
+    { frame = 2400, name = "play-2400", hash = "" },
+    { frame = 3000, name = "play-3000", hash = "" },
 ]

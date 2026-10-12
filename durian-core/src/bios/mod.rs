@@ -4,6 +4,7 @@
 //! architectural state: it pushes the return address the `RTS` will pop, and it sets A7 and SR.
 
 pub mod calls;
+pub mod card;
 
 use crate::board::Board;
 use crate::cpu::m68k::M68k;
@@ -252,6 +253,12 @@ impl Hle {
             CREDIT_DOWN => calls::credit_down(b),
             READ_CALENDAR => calls::read_calendar(b),
             FIX_CLEAR => calls::fix_clear(b),
+            CARD => {
+                let args = (b.read8(ram::CARD_COMMAND), b.read16(ram::CARD_FCB), b.read16(ram::CARD_SUB), b.read16(ram::CARD_SIZE));
+                let answer = card::card(b, self.country);
+                self.log(|| format!("  card command {} NGH {:04X} sub {:04X} size {} -> {answer:02X}", args.0, args.1, args.2, args.3));
+            }
+            CARD_ERROR => card::card_error(b, self.country),
             LSP_1ST => calls::lsp_1st(b),
             MESS_OUT => calls::mess_out(b),
             CONTROLLER_SETUP => calls::controller_setup(b),
@@ -355,11 +362,8 @@ impl Hle {
         let frame = frame.wrapping_add(1);
         b.write16(ram::FRAME_COUNTER, (frame >> 16) as u16);
         b.write16(ram::FRAME_COUNTER + 2, frame as u16);
-        if !b.mvs {
-            return;
-        }
-        // MVS: coins, then the start buttons
-        if calls::count_coins(b) {
+        // MVS: coins first (an AES has no coin slot)
+        if b.mvs && calls::count_coins(b) {
             // COIN_SOUND, then (in the demo) DEMO_END, after which the BIOS leaves the demo
             if self.phase == Phase::User(2) {
                 self.call_game(cpu, b, 0x12E, Resume::AfterDemoEnd);
@@ -369,7 +373,8 @@ impl Hle {
         }
         let pressed = b.read8(ram::STATCHANGE) & 0x05;
         if pressed != 0 && matches!(self.phase, Phase::User(2) | Phase::User(3)) {
-            let flags = calls::start_flags(b, pressed);
+            // an MVS starts the players with credits; an AES has none to count, so START starts
+            let flags = if b.mvs { calls::start_flags(b, pressed) } else { calls::aes_start_flags(pressed) };
             if flags != 0 {
                 b.write8(ram::START_FLAG, flags);
                 self.call_game(cpu, b, 0x128, Resume::AfterPlayerStart);

@@ -212,6 +212,11 @@ pub fn start_flags(b: &mut Board, pressed: u8) -> u8 {
     flags
 }
 
+/// BIOS_START_FLAG on an AES: every player who pressed START (there are no credits).
+pub fn aes_start_flags(pressed: u8) -> u8 {
+    (pressed & 1) | ((pressed >> 2) & 1) << 1
+}
+
 fn credit_counter(b: &Board, p: usize) -> usize {
     if two_chutes(b) { 0x34 + p } else { 0x34 }
 }

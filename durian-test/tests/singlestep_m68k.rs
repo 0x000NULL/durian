@@ -296,17 +296,15 @@ fn sst_68000() {
             if !d.is_empty() {
                 fails += 1;
             }
-            if !d.is_empty() || (show_tx && !tx_ok) {
-                if shown < show {
-                    shown += 1;
-                    eprintln!("FAIL {stem} {}: {}", c.name, d.join(" "));
-                    eprintln!(
-                        "  init sr={:04x} pc={:08x} pf={:04x},{:04x}",
-                        c.initial.regs[17], c.initial.regs[18], c.initial.prefetch[0], c.initial.prefetch[1]
-                    );
-                    eprintln!("  got  {:x?}", bus.txs);
-                    eprintln!("  want {:x?}", c.txs);
-                }
+            if (!d.is_empty() || (show_tx && !tx_ok)) && shown < show {
+                shown += 1;
+                eprintln!("FAIL {stem} {}: {}", c.name, d.join(" "));
+                eprintln!(
+                    "  init sr={:04x} pc={:08x} pf={:04x},{:04x}",
+                    c.initial.regs[17], c.initial.regs[18], c.initial.prefetch[0], c.initial.prefetch[1]
+                );
+                eprintln!("  got  {:x?}", bus.txs);
+                eprintln!("  want {:x?}", c.txs);
             }
         }
         total += n - skipped;

@@ -104,3 +104,37 @@ fn a_card_only_file_keeps_the_backup_ram() {
     assert!(ng.board.card.iter().all(|&b| b == 0x5A));
     assert_eq!(ng.board.bram, bram);
 }
+
+/// The M3 gate for the memory card: Durian's own `card` program saves through the system ROM's
+/// CARD call (formatting the blank card through CARD_ERROR), and after a reboot from the save
+/// file (a new machine, the player's next session) it loads that save back. On AES and on MVS.
+#[test]
+fn a_memory_card_save_survives_a_reboot() {
+    let path = durian_test::workspace().join("tests/roms/bin/card.neo");
+    for mvs in [false, true] {
+        let settings = Settings { mvs, country: 1 };
+        let boot = |nvram: Option<&[u8]>| {
+            let mut ng = NeoGeo::with_settings(durian_test::open_cart(&path).unwrap(), settings);
+            if let Some(n) = nvram {
+                ng.load_nvram(n);
+                ng.reset();
+            }
+            for _ in 0..30 {
+                ng.run_frame();
+            }
+            ng
+        };
+        let first = boot(None);
+        let log = first.guest_log().expect("card wrote its log");
+        assert!(log.contains("card: boot count 0") && log.contains("card: 2/2 passed"), "mvs {mvs}: {log}");
+        let magic: Vec<u8> = first.board.card[0x20..0x2E].iter().step_by(2).copied().collect();
+        assert_eq!(magic, b"NEO-GEO", "formatted by CARD_ERROR");
+        let save = first.nvram();
+
+        let second = boot(Some(&save));
+        let log = second.guest_log().unwrap();
+        assert!(log.contains("card: boot count 1") && log.contains("card: 3/3 passed"), "mvs {mvs}: {log}");
+        let third = boot(Some(&second.nvram()));
+        assert!(third.guest_log().unwrap().contains("card: boot count 2"));
+    }
+}
