@@ -143,11 +143,11 @@ fn delete(c: &mut [u8], e: usize) {
     write_fat(c);
 }
 
-/// The save sub-number: BIOS_CARD_SUB is "byte or word" on the wiki, so a game may write it at
-/// $10FDD0 (a byte) or $10FDD0-1 (a word): the high byte when it is set, else the low one.
+/// The save sub-number: the byte at $10FDD0 (BIOS_CARD_SUB is "byte or word" on the wiki). A
+/// game may byte-write it, or load straight after a search, leaving the search's mask word
+/// ($0001: sub 0 exists) in place, and means sub 0, the byte. COMPAT "Memory card".
 fn sub_number(b: &mut Board) -> u8 {
-    let hi = b.read8(ram::CARD_SUB);
-    if hi != 0 { hi } else { b.read8(ram::CARD_SUB + 1) }
+    b.read8(ram::CARD_SUB)
 }
 
 /// CARD: runs BIOS_CARD_COMMAND and sets BIOS_CARD_ANSWER.
@@ -282,10 +282,11 @@ mod tests {
         Board::new(Cart::default(), vec![0; 0x20000], false)
     }
 
-    fn command(b: &mut Board, cmd: u8, ngh: u16, sub: u16, start: u32, size: u16) -> u8 {
+    /// A CARD call with the sub number at $10FDD0 (the byte the HLE reads).
+    fn command(b: &mut Board, cmd: u8, ngh: u16, sub: u8, start: u32, size: u16) -> u8 {
         b.write8(ram::CARD_COMMAND, cmd);
         b.write16(ram::CARD_FCB, ngh);
-        b.write16(ram::CARD_SUB, sub);
+        b.write16(ram::CARD_SUB, (sub as u16) << 8);
         b.write16(ram::CARD_START, (start >> 16) as u16);
         b.write16(ram::CARD_START + 2, start as u16);
         b.write16(ram::CARD_SIZE, size);
@@ -309,17 +310,17 @@ mod tests {
     fn saves_load_search_and_delete() {
         let mut b = board();
         format(&mut b.card, 1);
-        // a two-block save (100 bytes) from work RAM, sub 3 written as a word
+        // a two-block save (100 bytes) from work RAM, sub 3
         for i in 0..100u32 {
             b.write8(0x100000 + i, i as u8 ^ 0x5A);
         }
         assert_eq!(command(&mut b, 3, 0x0201, 3, 0x100000, 100), OK);
-        // and sub 1 written as a byte at $10FDD0
+        // and sub 1 byte-written at $10FDD0, whatever the byte after it holds
         b.write8(0x100200, 0x77);
         b.write8(ram::CARD_COMMAND, 3);
         b.write16(ram::CARD_SIZE, 64);
         b.write8(ram::CARD_SUB, 1);
-        b.write8(ram::CARD_SUB + 1, 0);
+        b.write8(ram::CARD_SUB + 1, 0x5A);
         b.write16(ram::CARD_START, 0x0010);
         b.write16(ram::CARD_START + 2, 0x0200);
         assert_eq!(card(&mut b, 1), OK);
@@ -336,6 +337,24 @@ mod tests {
         assert_eq!(command(&mut b, 4, 0x0201, 3, 0, 0), OK);
         assert_eq!(free(&b), before + 2);
         assert_eq!(command(&mut b, 2, 0x0201, 3, 0x101000, 100), NO_DATA);
+    }
+
+    /// A search, then a load with the search's mask still in BIOS_CARD_SUB ($0001:
+    /// sub 0 exists). The byte at $10FDD0 is 0, so it loads sub 0.
+    #[test]
+    fn a_load_straight_after_a_search_reads_sub_0() {
+        let mut b = board();
+        format(&mut b.card, 1);
+        b.write8(0x100000, 0x24);
+        assert_eq!(command(&mut b, 3, 0x0239, 0, 0x100000, 24), OK);
+        assert_eq!(command(&mut b, 1, 0x0239, 0, 0, 0), OK);
+        assert_eq!(b.read16(ram::CARD_SUB), 0x0001, "the search mask");
+        b.write8(ram::CARD_COMMAND, 2);
+        b.write16(ram::CARD_START, 0x0010);
+        b.write16(ram::CARD_START + 2, 0x1000);
+        b.write16(ram::CARD_SIZE, 24);
+        assert_eq!(card(&mut b, 1), OK);
+        assert_eq!(b.read8(0x101000), 0x24);
     }
 
     #[test]

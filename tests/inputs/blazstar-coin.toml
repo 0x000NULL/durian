@@ -1,0 +1,28 @@
+# Blazing Star: a coin, START, then fire (A), move right, bomb (B) until the game over, where it
+# saves to the memory card (frame ~5100 on MVS).
+[[step]]
+at = 1000
+buttons = ["COIN"]
+frames = 4
+[[step]]
+at = 1200
+buttons = ["START"]
+frames = 4
+[[step]]
+at = 1300
+buttons = ["A"]
+frames = 3
+every = 20
+until = 5400
+[[step]]
+at = 2000
+buttons = ["RIGHT"]
+frames = 30
+every = 120
+until = 5400
+[[step]]
+at = 2200
+buttons = ["B"]
+frames = 3
+every = 47
+until = 5400

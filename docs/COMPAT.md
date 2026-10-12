@@ -36,8 +36,8 @@ fetches it.
 |---|---|---|---|
 | Metal Slug | mslug | yes: NGH 0201, P 2 MB (P1 halves swapped) | M3: playable from a coin-up on MVS (COIN, CREDIT 01, START: Mission 1) and from the AES start (START, then A at the menu). Calls CARD load (2) at game start. M2: the attract loop runs (the shell impact at frame 550, the title at 900). The grey crack through the logo is the impact crater's art: the logo lands over it (frame 550 shows the crater alone); 38 sprites on that line, the background sprite showing through the logo tiles' own transparent pixels |
 | Samurai Shodown II | samsho2 | yes: NGH 0063, P 2 MB | M2: the intro text scroll runs (frames 600, 900). Calls CARD load (2) at game start |
-| The King of Fighters '96 | kof96 | yes: NGH 0214, P 3 MB | one watchdog reset on an MVS's first boot: its security check (HLE BIOS, Watchdog). Playable on MVS and AES. Calls CARD load (2) at game start; its "SAVE RECORD?" task ($1F16, entered from $54642, $58A3C, $6218A) checks the card-detect bits and compares against a record, so it most likely saves on a new high score. Not reached by scripted play |
-| Blazing Star | blazstar | yes: NGH 0239, P 3 MB | one watchdog reset on an MVS's first boot: its security check (HLE BIOS, Watchdog). Playable from a coin-up. "iNSERT COIN(S)" is the game's own font: ASCII tile codes in palette 6 from the cart's 256 KB S ROM. Calls CARD search (1) and CARD_ERROR |
+| The King of Fighters '96 | kof96 | yes: NGH 0214, P 3 MB | one watchdog reset on an MVS's first boot: its security check (HLE BIOS, Watchdog; the M1 item is closed). Playable on MVS and AES. Calls CARD load (2) at game start; its "SAVE RECORD?" task ($1F16, entered from $54642, $58A3C, $6218A) checks the card-detect bits and compares against a record, so it most likely saves on a new high score. Not reached by scripted play |
+| Blazing Star | blazstar | yes: NGH 0239, P 3 MB | one watchdog reset on an MVS's first boot: its security check (HLE BIOS, Watchdog; the M1 item is closed). Playable from a coin-up. Saves to the memory card at the game over, and loads it on the next boot (`card_saves.rs`). "iNSERT COIN(S)" is the game's own font: ASCII tile codes in palette 6 from the cart's 256 KB S ROM. Calls CARD search (1) and CARD_ERROR |
 | Puzzle Bobble | pbobblen | yes: NGH 0083, P 512 KB | M2: the title (frames 300, 900). Calls CARD search (1) |
 | Top Hunter | tophuntr | yes: NGH 0046, P 2 MB | Calls CARD load (2) at game start |
 
@@ -159,12 +159,19 @@ fetches it.
 - **The header.** "NEO-GEO" plus $80, in every other byte from $20; the CARD_SIZE word $1000; the
   region byte at $30. A FAT's checksum is the wrapping sum of its 32 bytes; a mismatch answers
   $83 (FAT error).
-- **BIOS_CARD_SUB.** Some games write the sub number as a byte, which shows as $0100 (KOF '96).
-  Durian takes the high byte when it is non-zero, otherwise the low byte.
+- **BIOS_CARD_SUB.** The sub number is the byte at $10FDD0 (the wiki: "byte or word"). A game may
+  byte-write it, or load straight after a search and leave the search's mask word
+  in place: $0001 means "sub 0 exists", and the byte, 0, is the sub it loads. The M3 rule (the
+  high byte if non-zero, else the low byte) read that as sub 1 and answered $82
+  (`card_saves.rs` fails on it).
 - **CARD_ERROR shows no messages.** On a save or username-save that answered $81 (unformatted)
   or $83, it formats the card silently and re-runs the command. Other errors return unchanged.
 - **The card is removable media.** Save states never include it, so a state load never rolls
   it back. The save file holds the card (2 KiB) and then the backup RAM (64 KiB).
-- **Commercial saves.** Metal Slug, KOF '96, Samurai Shodown II and Top Hunter load at game
-  start, and Blazing Star and Puzzle Bobble search. No commercial save was reached by scripted
-  play (PROGRESS). The gate is met by `tests/roms/card`.
+- **Commercial saves.** Blazing Star saves its 24-byte block (its title, then 4 bytes of its own)
+  at the game over: a blank card is formatted through CARD_ERROR. Its next boot, from the save
+  file, loads it ($00) and does not save again, on MVS and AES. `card_saves.rs` changes the
+  block's last 4 bytes on the card between sessions to prove the load reads the card. Metal Slug,
+  KOF '96, Samurai Shodown II and Top Hunter load at game start, and Puzzle Bobble searches.
+  KOF '96 played to a game over saves nothing (on MVS its records go to the backup RAM; on AES a
+  low score sets no record).
