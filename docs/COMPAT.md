@@ -65,3 +65,23 @@ fetches it.
 - **REG_SHADOW** halves each component; the DAC's real drop is not documented.
 - **VBlank** is raised at the bottom border's first line (counter $1F0). The frame-start timer
   reload (REG_LSPCMODE bit 6) and the auto-animation tick happen there too.
+
+## YM2610 (choices the documents leave open)
+
+- **FM is silent** until Plum's OPN core is copied in (M4). The registers are stored.
+- **ADPCM-A** decodes with the Dialogic/OKI algorithm: diff = step/8 + step (bit 2) + step/2
+  (bit 1) + step/4 (bit 0), the 12-bit accumulator clamped to -2048..2047, the index
+  -1/-1/-1/-1/2/5/7/9, clamped to 0..48. It is decoded on every third 55.5 kHz tick (18.5 kHz).
+  Addresses advance within a 1 MiB page. The end flag is raised after the last code of the end
+  block unless it is masked ($1C).
+- **ADPCM-B** uses the datasheet's decoder. Delta-N / 65536 codes per 55.5 kHz tick, linear
+  interpolation between the last two samples, and volume $1B is linear (/256).
+- **Levels.** ADPCM-A attenuation is 0.75 dB steps (total level + channel level). The SSG uses
+  32 levels 1.5 dB apart; a fixed volume v plays as envelope step 2v + 1. The SSG is mixed in mono
+  at half weight. **The relative weights of SSG, ADPCM and FM are provisional**: the
+  listening pass at M4 sets them.
+- **The SSG** runs at 500 kHz (8 MHz / 16): tones at 250000 / period, noise at half that rate
+  (17-bit LFSR, taps 0 and 3), and the envelope at 32 steps a period.
+- **Timers.** A takes 144 x (1024 - TA) master clocks and B takes 2304 x (256 - TB). A flag sets
+  only when its IRQ is enabled; /IRQ = either flag. The busy bit always reads 0.
+- **Resampling.** Every 55.5 kHz tick is box-averaged into the 44.1 kHz frame it falls in.

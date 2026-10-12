@@ -283,12 +283,7 @@ impl Lspc {
                 // vertical shrink
                 placed.x = (placed.x + prev_width) & 0x1FF;
             } else {
-                placed = Placed {
-                    x: self.vram[0x8400 + i] >> 7,
-                    y: scb3 >> 7,
-                    height: scb3 & 0x3F,
-                    vshrink: scb2 as u8,
-                };
+                placed = Placed { x: self.vram[0x8400 + i] >> 7, y: scb3 >> 7, height: scb3 & 0x3F, vshrink: scb2 as u8 };
             }
             prev_width = hshrink as u16 + 1;
             if placed.height == 0 {
