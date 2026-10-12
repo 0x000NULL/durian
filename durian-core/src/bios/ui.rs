@@ -1,16 +1,19 @@
 //! The system ROM's own screens (docs/HLE-BIOS.md "BIOS screens"): CARD_ERROR's messages, the
-//! home system's format question and the full-card delete menu (wiki "CARD ERROR").
+//! home system's format question and the full-card delete menu (wiki "CARD ERROR"), and
+//! HOW_TO_PLAY (`howto.rs`).
 //!
 //! A screen runs inside the game's call: the call returns into the `UI_WAIT` trampoline
 //! (`NOP; RTS`), whose dispatch steps the screen and pushes `UI_WAIT` again until the screen is
 //! done; then its `RTS` returns to the game. The 68000 keeps running the game's interrupts, and
 //! the screen kicks the watchdog every frame, as the system ROM's own wait loops must.
 //!
-//! A screen draws on the fix layer from the board's SFIX (Durian's font, the opaque copy at
-//! `video::OPAQUE_FONT`) in fix palettes 14 and 15. It saves the fix map, those two palettes and
-//! the fix switch, and puts them back when it ends, so the game's screen is as it was.
+//! A screen draws on the fix layer from the board's SFIX (the card screens: Durian's opaque font at
+//! `video::OPAQUE_FONT` in fix palettes 14 and 15; HOW_TO_PLAY: its own tiles and palettes). It
+//! saves the fix map, the 16 fix palettes, the backdrop and the fix switch, and puts them back
+//! when it ends, so the game's screen is as it was.
 
 use super::card;
+use super::howto::{self, HowTo};
 use crate::board::Board;
 use crate::input;
 use crate::video::OPAQUE_FONT;
@@ -40,6 +43,8 @@ pub enum Task {
     /// The card is full: pick a save to delete, or cancel. `cursor` indexes `entries` (the
     /// directory entries shown) and then CANCEL.
     DeleteMenu { cursor: usize, entries: Vec<usize> },
+    /// HOW_TO_PLAY's animation.
+    HowToPlay(HowTo),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -78,7 +83,8 @@ impl Ui {
     /// Opens `task` over the game's screen.
     pub fn open(b: &mut Board, task: Task) -> Ui {
         let saved_map = (0..FIX_WORDS).map(|i| b.lspc.vram_read(FIX_MAP + i as u16)).collect();
-        let saved_pal = (0..32).map(|i| b.lspc.palette_read(PAL_HIGHLIGHT as usize * 16 + i)).collect();
+        // the 16 fix palettes, then the backdrop
+        let saved_pal = (0..256).chain([0xFFF]).map(|i| b.lspc.palette_read(i)).collect();
         let ui = Ui {
             task,
             frames: 0,
@@ -88,13 +94,17 @@ impl Ui {
             saved_pal,
             saved_board_fix: b.lspc.board_fix,
         };
-        // white (and a warm yellow for the highlight) on near-black
-        for (pal, ink) in [(PAL_TEXT, 0x7FFF), (PAL_HIGHLIGHT, 0x7FE0)] {
-            b.lspc.palette_write(pal as usize * 16 + 1, ink);
-            b.lspc.palette_write(pal as usize * 16 + 15, 0x8111);
-        }
         b.lspc.board_fix = true;
-        ui.draw(b);
+        if let Task::HowToPlay(h) = &ui.task {
+            h.open(b);
+        } else {
+            // Durian's chrome (docs/branding): Cream on Night, the highlight in Night seed
+            for (pal, ink) in [(PAL_TEXT, howto::CREAM), (PAL_HIGHLIGHT, howto::NIGHT_SEED)] {
+                b.lspc.palette_write(pal as usize * 16 + 1, ink);
+                b.lspc.palette_write(pal as usize * 16 + 15, howto::NIGHT);
+            }
+            ui.draw(b);
+        }
         ui
     }
 
@@ -103,8 +113,8 @@ impl Ui {
         for (i, &v) in self.saved_map.iter().enumerate() {
             b.lspc.vram_write(FIX_MAP + i as u16, v);
         }
-        for (i, &v) in self.saved_pal.iter().enumerate() {
-            b.lspc.palette_write(PAL_HIGHLIGHT as usize * 16 + i, v);
+        for (i, &v) in (0..256).chain([0xFFF]).zip(&self.saved_pal) {
+            b.lspc.palette_write(i, v);
         }
         b.lspc.board_fix = self.saved_board_fix;
     }
@@ -124,6 +134,7 @@ impl Ui {
         self.held = now;
         let pressed = if self.frames < SETTLE_FRAMES { 0 } else { pressed };
         let open = match &mut self.task {
+            Task::HowToPlay(h) => return h.step(b) && self.frames < howto::MAX_FRAMES,
             Task::Message(_) => self.frames < MESSAGE_FRAMES && pressed & (input::A | input::B | input::START) == 0,
             Task::FormatAsk { yes, .. } => {
                 if pressed & (input::LEFT | input::RIGHT) != 0 {
@@ -177,6 +188,7 @@ impl Ui {
         }
         let mut lines: Vec<(String, bool)> = Vec::new();
         match &self.task {
+            Task::HowToPlay(h) => return h.draw(b),
             Task::Message(m) => lines.push((m.text().into(), false)),
             Task::FormatAsk { yes, fat_error } => {
                 lines.push((if *fat_error { "ERROR ON MEMORY CARD." } else { "MEMORY CARD NOT FORMATTED." }.into(), false));

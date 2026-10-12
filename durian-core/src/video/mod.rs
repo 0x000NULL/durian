@@ -12,11 +12,35 @@ pub static FONT: &[u8; 4096] = include_bytes!("font.bin");
 /// stays readable over the game's sprites.
 pub const OPAQUE_FONT: u16 = 0x200;
 
+/// Durian's HOW_TO_PLAY screen, SFIX pages 7 and 8 (scripts/make-howto-tiles.py; MIT).
+pub static HOWTO: &[u8; 0x4000] = include_bytes!("howto.bin");
+
+/// The SFIX pages of the 8x16 font MESS_OUT's 8x16 text uses on the system ROM's screens: a
+/// character's upper half in page 9, its lower half in page $A (the wiki's HOW_TO_PLAY text box:
+/// $9920 / $9A20), each Durian's 8x8 glyph drawn at double height.
+pub const TALL_FONT: u16 = 0x900;
+
 /// Durian's SFIX: the font in bank 0 of a 128 KiB fix ROM, the opaque font at
-/// [`OPAQUE_FONT`], the rest blank.
+/// [`OPAQUE_FONT`], the HOW_TO_PLAY tiles in pages 7-8, the tall font in pages 9-$A, the rest
+/// blank.
 pub fn sfix() -> Vec<u8> {
     let mut s = vec![0u8; 0x20000];
     s[..FONT.len()].copy_from_slice(FONT);
+    s[0x700 * 32..0x700 * 32 + HOWTO.len()].copy_from_slice(HOWTO);
+    // a fix tile's line y is bytes y, 8 + y, 16 + y, 24 + y: the tall glyph's line y is the
+    // glyph's line y / 2 (upper half) or 4 + y / 2 (lower half)
+    for c in 0..128usize {
+        let glyph = &FONT[c * 32..c * 32 + 32];
+        for (half, page) in [(0usize, TALL_FONT as usize), (4, TALL_FONT as usize + 0x100)] {
+            let at = (page + c) * 32;
+            for y in 0..8 {
+                let src = half + y / 2;
+                for k in 0..4 {
+                    s[at + 8 * k + y] = glyph[8 * k + src];
+                }
+            }
+        }
+    }
     let at = OPAQUE_FONT as usize * 32;
     for (i, &b) in FONT.iter().enumerate() {
         let lo = if b & 0x0F == 0 { 0x0F } else { b & 0x0F };

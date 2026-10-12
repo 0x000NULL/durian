@@ -5,6 +5,7 @@
 
 pub mod calls;
 pub mod card;
+pub mod howto;
 pub mod softdip;
 pub mod ui;
 
@@ -280,6 +281,10 @@ impl Hle {
                     self.ui = Some(ui::Ui::open(b, task));
                     Self::push32(cpu, b, UI_WAIT);
                 }
+            }
+            HOW_TO_PLAY => {
+                self.ui = Some(ui::Ui::open(b, ui::Task::HowToPlay(howto::HowTo::new())));
+                Self::push32(cpu, b, UI_WAIT);
             }
             UI_WAIT => {
                 if let Some(mut u) = self.ui.take() {

@@ -19,6 +19,7 @@ the log block at $10E000 ("DLOG", a u16 big-endian length, text) and to the fix 
 | rtc | the MVS calendar: READ_CALENDAR reads the test date and counts seconds, SETUP_CALENDAR sets it across a year end; the raw uPD4990A lines (REG_RTCCTRL, REG_STATUS_A bits 6-7) read the time, set it and show the time pulse | **passes** (M5): 6/6 on MVS (`own_roms.rs`) |
 | dips | soft DIPs: its header describes a time, a count, choices and a page break; it logs BIOS_GAME_DIP. MVS: the defaults, then values edited in the backup RAM after a reboot, an out-of-range value as its default; AES: the defaults | **passes** (M5): `own_roms.rs` `dips_get_their_soft_dips`; the frontend's `a_soft_dip_edit_reaches_the_next_power_on` |
 | cardui | the system ROM's memory card screens: a load with no data (the message), a save on a blank card (formatted: silently on MVS, after a question on AES), a save too big for the card (the full-card menu) | **passes** (M5): `own_roms.rs` `the_card_screens_answer_as_the_player_chooses` (MVS delete and cancel, AES format and no, write-protected); screens in `tests/golden.toml` (`cardui-aes`) |
+| howto | HOW_TO_PLAY: a command list at $10F300 (8x16 text lines through MESS_OUT, the arrows and button A blinking in loops, all four buttons) runs as a system ROM screen and returns after its 166 frames of waits | **passes** (M5): 1/1 (`own_roms.rs` `how_to_play_runs_its_list_and_returns`); screens in `tests/golden.toml` (`howto`) |
 
 ## CPU suites
 
@@ -180,7 +181,8 @@ fetches it.
 
   Messages close with A, B or START, or after 3 s. Buttons count only after 10 frames, so a
   press still held from the game does not answer. The wiki gives no layout, so these screens
-  are Durian's own: Durian's opaque font in a box on the fix layer, fix palettes 14-15.
+  are Durian's own: Durian's opaque font in a box on the fix layer, fix palettes 14-15, in
+  Durian's chrome colours (docs/branding: Cream on Night, the highlight in Night seed).
 - **The fix layer is the system ROM's while a screen shows.** REG_BRDFIX switches the whole fix
   layer to the SFIX, so the game's fix text disappears until the screen closes. Its fix map,
   the two palettes and the switch are restored exactly.
@@ -220,3 +222,25 @@ fetches it.
 - **The settings menu** is the frontend's Settings › This game. Edits apply from the next
   power-on, as after an MVS settings menu. Times step by 15 s up to 29:59; counts run 1-99, and
   0 ("WITHOUT") to 100 ("INFINITE").
+
+## HOW_TO_PLAY (`bios/howto.rs`)
+
+- **The screen** is the wiki's tilemap (38 x 14 blocks of 8x16, each a page-7 tile over its
+  page-8 twin; the edge is tile $7FF; the text box holds the 8x16 font's spaces, $9920/$9A20)
+  with Durian's own art (`scripts/make-howto-tiles.py`, SFIX pages 7-8): a panel, a joystick ring
+  with eight arrows, the A-D buttons in the Neo Geo arc, a header bar and a text box, in Durian's
+  colours. The wiki gives no art. The palettes follow its roles: the joystick 0 (arrows in
+  colours 5-12, Up then anticlockwise), the buttons $A dim and $B lit, the frames $C, the rest
+  $D; text palette 9.
+- **The 8x16 font** for the text lines is Durian's 8x8 font at double height in SFIX pages 9
+  (upper halves) and $A (lower halves).
+- **The command list**: type 0 sets the loop counter (the loop starts after it), and $FF counts
+  down and loops back. Types 1 and 2 light the arrows and the buttons; a null longword after
+  them, then a word, is a wait. Any longword above $FFFF is a MESS_OUT list, then a word wait. A
+  null longword where a command is due ends it. The format is ambiguous where a list ends right
+  after a type 1 or 2 command: Durian reads that null longword as a wait, and its word (usually
+  0) as the frames, then reads on.
+- **It returns when the list ends**, or after 60 s (a list that never ends). It is a system ROM
+  screen like CARD_ERROR's (docs/HLE-BIOS.md "BIOS screens"), and the game's fix layer, palettes
+  and backdrop are restored afterwards. No exit title calls it (the M5 inventory); the wiki names
+  NAM-1975 and Baseball Stars Professional.

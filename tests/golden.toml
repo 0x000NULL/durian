@@ -212,7 +212,8 @@ shot = [
 ]
 
 # M5: the system ROM's memory card screens (tests/roms/cardui on an AES, tests/inputs/cardui-aes.toml):
-# the load's message, the format question on NO then YES, the full-card menu.
+# the load's message, the format question on NO then YES, the full-card menu. Re-review: the
+# screens moved to Durian's brand colours (Cream on Night, Night seed highlight) after 065da68.
 [[program]]
 name = "cardui-aes"
 path = "tests/roms/bin/cardui.neo"
@@ -221,8 +222,21 @@ aes = true
 input = "cardui-aes.toml"
 frames = 340
 shot = [
-    { frame = 20, name = "no-data", hash = "652bde6187026577" },
-    { frame = 250, name = "format-no", hash = "6f319eb6a2b54e30" },
-    { frame = 280, name = "format-yes", hash = "5aad7d2af4cfe1e8" },
-    { frame = 340, name = "full-menu", hash = "3295728eba231fc3" },
+    { frame = 20, name = "no-data", hash = "" },
+    { frame = 250, name = "format-no", hash = "" },
+    { frame = 280, name = "format-yes", hash = "" },
+    { frame = 340, name = "full-menu", hash = "" },
+]
+
+# M5: HOW_TO_PLAY (tests/roms/howto): the first lines with the arrows lit, button A lit with the
+# second lines, all four buttons lit.
+[[program]]
+name = "howto"
+path = "tests/roms/bin/howto.neo"
+in_repo = true
+frames = 150
+shot = [
+    { frame = 30, name = "arrows", hash = "" },
+    { frame = 80, name = "button-a", hash = "" },
+    { frame = 150, name = "all-buttons", hash = "" },
 ]

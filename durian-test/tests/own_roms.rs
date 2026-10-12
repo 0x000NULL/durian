@@ -227,3 +227,24 @@ fn the_card_screens_answer_as_the_player_chooses() {
     let (a, _) = cardui(true, true, |_| &["UP"]);
     assert_eq!(a, "load: 81, save: 85, big: 85", "write-protected");
 }
+
+/// howto (tests/roms/howto): HOW_TO_PLAY runs its command list as a system ROM screen and
+/// returns when it ends (166 frames of waits), then the game's screen is back.
+#[test]
+fn how_to_play_runs_its_list_and_returns() {
+    use durian_core::bios::ui::Task;
+    let mut ng = durian_test::open(&durian_test::workspace().join("tests/roms/bin/howto.neo")).unwrap();
+    let mut lit = std::collections::BTreeSet::new();
+    for _ in 0..260 {
+        ng.run_frame();
+        if let Some(Task::HowToPlay(h)) = ng.hle.ui.as_ref().map(|u| &u.task) {
+            lit.insert((h.joystick, h.buttons));
+            assert!(ng.board.lspc.board_fix, "the system ROM's fix tiles");
+        }
+    }
+    let log = ng.guest_log().expect("howto wrote its log");
+    assert!(log.contains("howto: 1/1 passed"), "{log}");
+    assert!(lit.contains(&(0xFF, 0)) && lit.contains(&(0, 1)) && lit.contains(&(0, 0x0F)), "the lights it went through: {lit:?}");
+    assert!(ng.hle.ui.is_none() && !ng.board.lspc.board_fix, "the game's fix layer is back");
+    assert_eq!(ng.watchdog_resets, 0);
+}

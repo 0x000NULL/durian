@@ -423,6 +423,13 @@ fn mess_list(b: &mut Board, m: &mut Mess, mut at: u32) -> u32 {
     at
 }
 
+/// One MESS_OUT command list from `at`, with MESS_OUT's starting state (HOW_TO_PLAY's text
+/// lines).
+pub fn mess_out_list(b: &mut Board, at: u32) {
+    let mut m = Mess { words: false, sized: false, upper: 0, limit: 0xFF, vaddr: 0x7000, modulo: 1, data: 0 };
+    mess_list(b, &mut m, at);
+}
+
 /// MESS_OUT: runs the buffer from $10FF00 up to BIOS_MESS_POINT, then empties it. Each entry is
 /// a pointer to a command list, or 0 followed by the commands themselves.
 pub fn mess_out(b: &mut Board) {
