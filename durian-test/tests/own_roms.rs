@@ -47,3 +47,28 @@ fn hello_loads() {
     // the S ROM is Durian's font
     assert_eq!(&ng.cart.s[..4096], include_bytes!("../../durian-core/src/video/font.bin"));
 }
+
+/// hello's M1 (tests/roms/common/m1.s) through the sound board: it echoes commands with bit 7
+/// set, answers $01 (prepare switch) with $01 from its RAM loop, and $03 resets it.
+#[test]
+fn hello_m1_answers_the_handshake() {
+    use durian_core::sound::Sound;
+    let ng = durian_test::open(&durian_test::workspace().join("tests/roms/bin/hello.neo")).unwrap();
+    let m = &ng.cart.m;
+    let mut s = Sound::new();
+    let mut audio = Vec::new();
+    s.run(2000, m, &[], &[], &mut audio);
+    s.send_command(0x10);
+    s.run(2000, m, &[], &[], &mut audio);
+    assert_eq!(s.reply, 0x90);
+    s.send_command(0x01);
+    s.run(2000, m, &[], &[], &mut audio);
+    assert_eq!(s.reply, 0x01);
+    assert!(s.z80.pc >= 0xFFFD, "waits in RAM: pc {:04x}", s.z80.pc);
+    s.send_command(0x03);
+    s.run(2000, m, &[], &[], &mut audio);
+    assert!(s.z80.pc < 0x100, "reset to the start: pc {:04x}", s.z80.pc);
+    s.send_command(0x22);
+    s.run(2000, m, &[], &[], &mut audio);
+    assert_eq!(s.reply, 0xA2, "answers again after the reset");
+}
