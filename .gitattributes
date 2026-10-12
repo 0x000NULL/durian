@@ -11,3 +11,6 @@ tests/roms/bin/** binary
 *.ico binary
 *.bin binary
 *.neo binary
+*.svg text eol=lf
+*.yml text eol=lf
+Cargo.lock text eol=lf
