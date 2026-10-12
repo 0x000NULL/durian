@@ -6,11 +6,12 @@ off. **No BIOS file is needed, ever**: Durian runs its own clean-room BIOS, so n
 `neogeo.zip` beside your games (Durian refuses it).
 
 It plays:
-- **MAME-style zip sets** (`mslug.zip`, `kof96.zip`, ...). For a clone, keep the parent's zip
-  in the same folder.
+- **MAME-style zip sets** (`mslug.zip`, `kof96.zip`, ...). For a clone, keep the parent's zip,
+  under its set name, in the same folder.
 - **`.neo` files** (NeoSD).
 
-Durian knows a set by the CRCs of its chips, so a renamed zip still plays. The Fruit Basket
+Durian knows a set by the CRCs of its chips, so a renamed zip still plays (a clone's parent
+excepted: Durian looks for it by its set name). The Fruit Basket
 launcher, though, knows a Neo Geo zip by its file name (`mslug.zip` is the set `mslug`), so keep
 MAME's set names there.
 
