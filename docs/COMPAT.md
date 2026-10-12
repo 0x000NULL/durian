@@ -94,8 +94,11 @@ never runs half-decrypted.
 **86 of 307 sets are refused, by design, until after v1.0.** The wiki has pages for NEO-CMC,
 NEO-SMA, NEO-PVC and NEO-PCM2 ("Copy protection" links them), so the documentation is there.
 They are post-v1.0 because each is a decryption or protection model of its own, and the plan
-puts them there. A `.neo` made by NeoBuilder stores such a cart already decrypted
-(ROM-FORMAT.md), so those are likely to be the first to run, through the plain path.
+puts them there. A `.neo` made by NeoBuilder stores a CMC or PCM2 cart already decrypted
+(ROM-FORMAT.md), so those could run through the plain path. SMA and PVC carts bank the P ROM's
+second megabyte and add protection reads, so they need their chip modelled even when decrypted.
+The wiki's SMA and PVC pages say they come from MAME's device sources (CLEAN-ROOM,
+Exposures), so whether they may be used is a question for before that work.
 
 ## Choices where the documentation is open
 
