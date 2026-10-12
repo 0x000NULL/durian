@@ -255,7 +255,7 @@ x 4 framebuffer bytes after 60 `run_frame` calls with no input, with the default
 
 | Asset (every `v*` release, each with a `.sha256`) | Through | game_id | Golden |
 |---|---|---|---|
-| `durian-hello.neo` (Durian's MIT `tests/roms/bin/hello.neo`) | `create` | `neo-0999-` + its P hash | `fef1117855f638ce` (proposed; frame sent for review) |
+| `durian-hello.neo` (Durian's MIT `tests/roms/bin/hello.neo`) | `create` | `neo-0999-` + its P hash | `fef1117855f638ce` (approved 2026-10-12) |
 | `durian-hello.zip`: the same chips as a set, `durianhello` | `create_files` | `durianhello` | the same frame: `fef1117855f638ce` |
 | `durian-helloc.zip`: a clone, `durianhelloc` (parent `durianhello`), holding only its own P ROM, whose greeting reads differently | `create_files` with `durian-hello.zip` as `files[1]` | `durianhelloc` | pinned when built, frame sent for review |
 | `durian-hello.NOTICE.txt` (MIT, what the files are) | | | |

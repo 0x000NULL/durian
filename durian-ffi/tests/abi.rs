@@ -10,9 +10,9 @@ const HELLO: &[u8] = include_bytes!("../../tests/roms/bin/hello.neo");
 const RTC: &[u8] = include_bytes!("../../tests/roms/bin/rtc.neo");
 const SAVE: usize = durian_core::NVRAM_SIZE;
 
-/// The framebuffer FNV-1a 64 of hello.neo after 60 frames with no input (the apps' golden);
-/// `None` until it is approved.
-const HELLO_GOLDEN: Option<u64> = None;
+/// The framebuffer FNV-1a 64 of hello.neo after 60 frames with no input (the apps' golden),
+/// approved 2026-10-12 (M6).
+const HELLO_GOLDEN: Option<u64> = Some(0xfef1_1178_55f6_38ce);
 
 fn fnv1a(bytes: &[u8]) -> u64 {
     bytes.iter().fold(0xcbf2_9ce4_8422_2325, |h, &b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3))
