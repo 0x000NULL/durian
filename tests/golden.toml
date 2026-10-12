@@ -8,7 +8,7 @@
 #
 # Reviewed: all M2 shots (2026-10-12, sheet at 3f42873); the M3 mslug-mvs and
 # mslug-aes shots (2026-10-12, sheet at 6dcc642); the M5 checkpoints
-# 2026-10-12, sheet at 4c3a204).
+# (2026-10-12, sheet at 4c3a204); the M5 cardui-aes screens (2026-10-12, sheet at 7fb1009).
 
 # Durian's own hello (tests/roms/hello): the HLE boot, the fix layer.
 [[program]]
@@ -221,8 +221,8 @@ aes = true
 input = "cardui-aes.toml"
 frames = 340
 shot = [
-    { frame = 20, name = "no-data", hash = "" },
-    { frame = 250, name = "format-no", hash = "" },
-    { frame = 280, name = "format-yes", hash = "" },
-    { frame = 340, name = "full-menu", hash = "" },
+    { frame = 20, name = "no-data", hash = "652bde6187026577" },
+    { frame = 250, name = "format-no", hash = "6f319eb6a2b54e30" },
+    { frame = 280, name = "format-yes", hash = "5aad7d2af4cfe1e8" },
+    { frame = 340, name = "full-menu", hash = "3295728eba231fc3" },
 ]
