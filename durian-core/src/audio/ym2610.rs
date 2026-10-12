@@ -19,8 +19,18 @@ pub const OUT_RATE: u32 = 44_100;
 pub const MASTER: u32 = 8_000_000;
 /// The OPN core's channels the YM2610 has (its FM channels 2, 3, 5 and 6).
 pub const FM_CHANNELS: [usize; 4] = [1, 2, 4, 5];
-/// The FM's 9-bit channel outputs scaled to the ADPCM's range (provisional, COMPAT).
-const FM_SHIFT: u32 = 3;
+
+/// The mix (provisional until the listening pass; COMPAT "YM2610" has the measured peaks).
+/// Every source gets the same full scale per channel, +-8192: ADPCM-A's channels and ADPCM-B
+/// arrive at +-32768 (`adpcm.rs`), the FM's at +-256 (9 bits), and the SSG (mono, analog on the
+/// board) keeps its old weight of 1/4 of ADPCM's. Then a master gain of 3/4 leaves headroom: the
+/// exit titles peak at -3.6 dBFS or lower.
+mod mix {
+    /// Numerators over 64.
+    pub const ADPCM: i32 = 12; // 1/4 x 3/4
+    pub const SSG: i32 = 6; // 1/8 x 3/4
+    pub const FM: i32 = 1536; // 32 x 3/4
+}
 
 #[cfg_attr(feature = "savestate", derive(serde::Serialize, serde::Deserialize))]
 pub struct Ym2610 {
@@ -236,8 +246,8 @@ impl Ym2610 {
             fr += if pr { o } else { 0 };
         }
         // relative levels: the SSG is mono and analog on the board; COMPAT "YM2610" has the mix
-        let l = al + bl + ssg / 2 + (fl << FM_SHIFT);
-        let r = ar + br + ssg / 2 + (fr << FM_SHIFT);
+        let l = ((al + bl) * mix::ADPCM + ssg * mix::SSG + fl * mix::FM) >> 6;
+        let r = ((ar + br) * mix::ADPCM + ssg * mix::SSG + fr * mix::FM) >> 6;
         self.acc.0 += l as i64;
         self.acc.1 += r as i64;
         self.acc.2 += 1;

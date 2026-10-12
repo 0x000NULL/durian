@@ -77,7 +77,7 @@ fetches it.
 - **FM** is Plum's OPN core (CLEAN-ROOM), one sample per 55.5 kHz tick. The YM2610 has four
   channels, 2, 3, 5 and 6, which are the core's 1, 2, 4 and 5. Key-on codes 0 and 4 (channels 1
   and 4) key nothing. Register 27h bits 6-7 set channel 3's special mode; the YM2610 has no CSM.
-  The 9-bit channel outputs are summed by pan and scaled by 8 into the mix (provisional).
+  The 9-bit channel outputs are summed by pan into the mix (the weights are under **Levels**).
   Plum's known approximations (SSG-EG edge cases, the PM shape, same-sample operator chaining)
   are M7's.
 - **ADPCM-A** decodes with the Dialogic/OKI algorithm: diff = step/8 + step (bit 2) + step/2
@@ -88,9 +88,32 @@ fetches it.
 - **ADPCM-B** uses the datasheet's decoder. Delta-N / 65536 codes per 55.5 kHz tick, linear
   interpolation between the last two samples, and volume $1B is linear (/256).
 - **Levels.** ADPCM-A attenuation is 0.75 dB steps (total level + channel level). The SSG uses
-  32 levels 1.5 dB apart; a fixed volume v plays as envelope step 2v + 1. The SSG is mixed in mono
-  at half weight. **The relative weights of SSG, ADPCM and FM are provisional**: the
-  listening pass at M4 sets them.
+  32 levels 1.5 dB apart; a fixed volume v plays as envelope step 2v + 1.
+- **The mix (`ym2610.rs` `mix`), provisional until the M4 listening pass.** Every source
+  gets the same full scale per channel, +-8192:
+  - ADPCM-A's channels and ADPCM-B come out of `adpcm.rs` at +-32768, so they get 1/4;
+  - the FM's channels are 9-bit (+-256), so they get x32;
+  - the SSG (mono, analog on the board) keeps its old weight of 1/4 of ADPCM's, so it gets 1/8.
+
+  Then a master gain of 3/4. The M3 mix (ADPCM at full scale per channel, and FM x8) clipped
+  17,546 samples of ADPCM-A alone in Metal Slug's first mission.
+- **Measured peaks with this mix** (`durian-test --wav`, the first 2 s skipped):
+
+  | Run | Peak | dBFS | p99.9 | RMS |
+  |---|---|---|---|---|
+  | Metal Slug, MVS coin-up play (3000 frames, `tests/inputs`) | 20,483 | -4.1 | 12,751 | 3,150 |
+  | Metal Slug, AES start play (3000 frames) | 21,587 | -3.6 | 13,034 | 3,238 |
+  | KOF '96, attract (2400 frames) | 15,729 | -6.4 | 10,309 | 2,745 |
+  | KOF '96, coin-up play (5400 frames) | 15,398 | -6.6 | 10,014 | 2,616 |
+  | Blazing Star, attract (2400 frames) | 5,957 | -14.8 | 4,713 | 1,098 |
+  | Blazing Star, coin-up play (5400 frames) | 8,462 | -11.8 | 5,021 | 1,194 |
+  | Top Hunter, attract (2400 frames) | 19,907 | -4.3 | 12,420 | 3,629 |
+  | Samurai Shodown II, attract (2400 frames) | 9,844 | -10.4 | 6,383 | 1,011 |
+  | Puzzle Bobble, attract (2400 frames) | 11,057 | -9.4 | 6,156 | 838 |
+
+  No run clips. Blazing Star is quiet because its music is ADPCM-B alone (no FM, no SSG), with
+  ADPCM-A for the effects; its in-game levels are its own. KOF '96's and Blazing Star's attract
+  sound is all ADPCM.
 - **The SSG** runs at 500 kHz (8 MHz / 16): tones at 250000 / period, noise at half that rate
   (17-bit LFSR, taps 0 and 3), and the envelope at 32 steps a period.
 - **Timers.** A takes 144 x (1024 - TA) master clocks and B takes 2304 x (256 - TB). A flag sets
