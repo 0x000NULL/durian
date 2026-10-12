@@ -8,7 +8,8 @@
 #
 # Reviewed: all M2 shots (2026-10-12, sheet at 3f42873); the M3 mslug-mvs and
 # mslug-aes shots (2026-10-12, sheet at 6dcc642); the M5 checkpoints
-# (2026-10-12, sheet at 4c3a204); the M5 cardui-aes screens (2026-10-12, sheet at 7fb1009).
+# (2026-10-12, sheet at 4c3a204); the M5 cardui-aes screens (2026-10-12, sheet at 7fb1009;
+# re-coloured and re-reviewed at bfa0850) and howto (bfa0850).
 
 # Durian's own hello (tests/roms/hello): the HLE boot, the fix layer.
 [[program]]
@@ -212,8 +213,8 @@ shot = [
 ]
 
 # M5: the system ROM's memory card screens (tests/roms/cardui on an AES, tests/inputs/cardui-aes.toml):
-# the load's message, the format question on NO then YES, the full-card menu. Re-review: the
-# screens moved to Durian's brand colours (Cream on Night, Night seed highlight) after 065da68.
+# the load's message, the format question on NO then YES, the full-card menu. In Durian's brand
+# colours (Cream on Night, Night seed highlight) since bfa0850, re-reviewed.
 [[program]]
 name = "cardui-aes"
 path = "tests/roms/bin/cardui.neo"
@@ -222,21 +223,22 @@ aes = true
 input = "cardui-aes.toml"
 frames = 340
 shot = [
-    { frame = 20, name = "no-data", hash = "" },
-    { frame = 250, name = "format-no", hash = "" },
-    { frame = 280, name = "format-yes", hash = "" },
-    { frame = 340, name = "full-menu", hash = "" },
+    { frame = 20, name = "no-data", hash = "615a8da155418d29" },
+    { frame = 250, name = "format-no", hash = "f2de4394a043bafc" },
+    { frame = 280, name = "format-yes", hash = "7f9e1f13cc21ec33" },
+    { frame = 340, name = "full-menu", hash = "17a45ab7220886b4" },
 ]
 
 # M5: HOW_TO_PLAY (tests/roms/howto): the first lines with the arrows lit, button A lit with the
-# second lines, all four buttons lit.
+# second lines, all four buttons lit. Its header bar stays empty: the list writes no title there
+# (COMPAT "HOW_TO_PLAY").
 [[program]]
 name = "howto"
 path = "tests/roms/bin/howto.neo"
 in_repo = true
 frames = 150
 shot = [
-    { frame = 30, name = "arrows", hash = "" },
-    { frame = 80, name = "button-a", hash = "" },
-    { frame = 150, name = "all-buttons", hash = "" },
+    { frame = 30, name = "arrows", hash = "e4e967af76537b73" },
+    { frame = 80, name = "button-a", hash = "df28dfd010ac4821" },
+    { frame = 150, name = "all-buttons", hash = "a56d316e11cff63f" },
 ]

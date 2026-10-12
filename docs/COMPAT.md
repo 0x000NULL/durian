@@ -232,6 +232,10 @@ fetches it.
   colours. The wiki gives no art. The palettes follow its roles: the joystick 0 (arrows in
   colours 5-12, Up then anticlockwise), the buttons $A dim and $B lit, the frames $C, the rest
   $D; text palette 9.
+- **The header bar is the game's to fill.** The tilemap repeats one tile ($05 over $09) along
+  it, so the screen cannot carry fixed text there: a title (the wiki's NAM-1975 example writes
+  "NAM 1975") comes from the game's own MESS_OUT lines, written over those tiles like the text
+  box's. Durian's `howto` test writes only text-box lines, so its bar shows empty.
 - **The 8x16 font** for the text lines is Durian's 8x8 font at double height in SFIX pages 9
   (upper halves) and $A (lower halves).
 - **The command list**: type 0 sets the loop counter (the loop starts after it), and $FF counts
