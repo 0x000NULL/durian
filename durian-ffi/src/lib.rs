@@ -249,11 +249,9 @@ impl FbCore {
 
     fn convert_frame(&mut self) {
         let left = (SCREEN_W - VISIBLE_W) / 2;
-        for (y, row) in self.rgba.chunks_exact_mut(WIDTH as usize * 4).enumerate() {
-            let src = &self.ng.frame[y * SCREEN_W + left..][..VISIBLE_W];
-            for (d, &p) in row.chunks_exact_mut(4).zip(src) {
-                d.copy_from_slice(&[(p >> 16) as u8, (p >> 8) as u8, p as u8, 0xFF]);
-            }
+        for (i, d) in self.rgba.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+            let p = self.ng.frame[i / VISIBLE_W * SCREEN_W + left + i % VISIBLE_W];
+            *d = [(p >> 16) as u8, (p >> 8) as u8, p as u8, 0xFF];
         }
     }
 
@@ -264,8 +262,8 @@ impl FbCore {
             self.save_hash.set(h);
             self.save_dirty.set(true);
         }
-        for s in self.ng.drain_audio().chunks_exact(2) {
-            self.resampler.push([s[0], s[1]], &mut self.audio);
+        for &s in self.ng.drain_audio().as_chunks::<2>().0 {
+            self.resampler.push(s, &mut self.audio);
         }
         let excess = self.audio.len().saturating_sub(AUDIO_CAP);
         self.audio.drain(..excess);
