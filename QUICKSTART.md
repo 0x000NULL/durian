@@ -10,6 +10,10 @@ It plays:
   in the same folder.
 - **`.neo` files** (NeoSD).
 
+Durian knows a set by the CRCs of its chips, so a renamed zip still plays. The Fruit Basket
+launcher, though, knows a Neo Geo zip by its file name (`mslug.zip` is the set `mslug`), so keep
+MAME's set names there.
+
 Carts with protection or encryption (CMC, PCM2, SMA, PVC: KOF '99 and later, Metal Slug 3 and
 later, Garou and others) are refused until after v1.0.
 

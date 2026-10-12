@@ -278,7 +278,7 @@ x 4 framebuffer bytes after 60 `run_frame` calls with no input, with the default
 |---|---|---|---|
 | `durian-hello.neo` (Durian's MIT `tests/roms/bin/hello.neo`) | `create` | `neo-0999-eb6fa13e` | `fef1117855f638ce` (approved 2026-10-12) |
 | `durian-hello.zip`: the same chips as a set, `durianhello` | `create_files` | `durianhello` | the same frame: `fef1117855f638ce` |
-| `durian-helloc.zip`: a clone, `durianhelloc` (parent `durianhello`), holding only its own P ROM, whose greeting reads differently | `create_files` with `durian-hello.zip` as `files[1]` | `durianhelloc` | `b2801006ca10cdde` (proposed; frame sent for review) |
+| `durian-helloc.zip`: a clone, `durianhelloc` (parent `durianhello`), holding only its own P ROM, whose greeting reads differently | `create_files` with `durian-hello.zip` as `files[1]` | `durianhelloc` | `b2801006ca10cdde` (approved 2026-10-12) |
 | `durian-hello.NOTICE.txt` (MIT, what the files are) | | | |
 
 The two test sets are Durian's own programs, not MAME's. They join the set database from a small

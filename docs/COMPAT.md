@@ -36,6 +36,13 @@ fetches it.
 
 ## Exit titles (`DURIAN_ROMS`, RomM's MAME-style sets)
 
+**How the launcher sees a set.** `scripts/site-data.py` writes each title's set name ("mslug")
+as its serial in compat.txt, lowercase, as in game_id. The launcher compares serials
+case-insensitively and falls back to the title for an unknown code. From the launcher's Durian
+icons release, a Neo Geo `.zip`'s code is its file stem, so a renamed zip loses its compat row in
+the launcher (Durian itself identifies the set by CRC). That is acceptable on desktop, where
+nothing renames MAME sets.
+
 | Title | Set | Loads (M0) | Notes |
 |---|---|---|---|
 | Metal Slug | mslug | yes: NGH 0201, P 2 MB (P1 halves swapped) | M3: playable from a coin-up on MVS (COIN, CREDIT 01, START: Mission 1) and from the AES start (START, then A at the menu). Calls CARD load (2) at game start. M2: the attract loop runs (the shell impact at frame 550, the title at 900). The grey crack through the logo is the impact crater's art: the logo lands over it (frame 550 shows the crater alone); 38 sprites on that line, the background sprite showing through the logo tiles' own transparent pixels |

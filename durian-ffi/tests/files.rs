@@ -12,9 +12,9 @@ use std::ptr::{null, null_mut};
 
 /// The approved frame of hello (abi.rs).
 const HELLO_GOLDEN: u64 = 0xfef1_1178_55f6_38ce;
-/// The frame of durian-helloc.zip (with its parent) after 60 frames; `None` until
-/// it is approved.
-const CLONE_GOLDEN: Option<u64> = None;
+/// The frame of durian-helloc.zip (with its parent) after 60 frames, approved
+/// 2026-10-12 (M6).
+const CLONE_GOLDEN: Option<u64> = Some(0xb280_1006_ca10_cdde);
 
 fn asset(name: &str) -> Vec<u8> {
     assets().into_iter().find(|(n, _)| *n == name).unwrap().1
