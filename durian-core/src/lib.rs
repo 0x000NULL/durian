@@ -4,6 +4,7 @@
 //! [`cart`]: `.neo` files and MAME-style zip sets, assembled by the caller from bytes.
 
 pub mod cart;
+pub mod cpu;
 pub mod input;
 
 pub use cart::{Area, Cart, CartError};

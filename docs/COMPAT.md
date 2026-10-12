@@ -15,6 +15,14 @@ the log block at $10E000 ("DLOG", a u16 big-endian length, text) and to the fix 
 |---|---|---|
 | hello | the boot through the HLE BIOS (USER command 2), the fix layer, VBlank. The app golden | loads (M0); boots at M1 |
 
+## CPU suites
+
+| Suite | Result |
+|---|---|
+| SingleStepTests/z80 (1604 files) | 1,604,000 / 1,604,000 (Cherry's Z80, copied at cf478f3). The per-T-state bus pins are not compared: the Z80 ticks whole bus cycles |
+| zexdoc, zexall | all 67 groups OK |
+| SingleStepTests/680x0 (68000) | pending: Plum's 68000 |
+
 ## Public test programs and homebrew
 
 None yet. Each is licence-checked and recorded in CLEAN-ROOM before `scripts/fetch-tests.*`

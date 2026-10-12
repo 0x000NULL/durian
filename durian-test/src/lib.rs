@@ -2,6 +2,8 @@
 //! hashing and dumping the picture, input scripts. Used by the headless runner, the
 //! `durian-test` CLI and the integration tests.
 
+pub mod cpm;
+
 use durian_core::cart::set::{SetDb, assemble_generic, is_bios_set};
 use durian_core::cart::{Cart, CartError, neo};
 use durian_core::{NeoGeo, SCREEN_H, SCREEN_W};
@@ -24,6 +26,11 @@ fn env_dir(var: &str, required: bool) -> Option<PathBuf> {
             None
         }
     }
+}
+
+/// `DURIAN_TESTS_REQUIRED=1`: a missing test directory or file fails instead of skipping.
+pub fn tests_required() -> bool {
+    std::env::var("DURIAN_TESTS_REQUIRED").as_deref() == Ok("1")
 }
 
 /// The downloaded test-program directory (`DURIAN_TESTS_DIR`, `scripts/fetch-tests.ps1`).
