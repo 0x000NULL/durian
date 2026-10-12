@@ -12,6 +12,10 @@ crate-type = ["rlib"]
 
 [dependencies]
 durian-core = { path = "../durian-core", features = ["savestate"] }
+# zip sets: inflate only (pure Rust, MIT/Apache-2.0); no zip crate, as CORE-ABI asks
+miniz_oxide = "0.8"
 
 [dev-dependencies]
 png = "0.18"
+durian-test = { path = "../durian-test" }
+zip = { version = "2", default-features = false, features = ["deflate"] }

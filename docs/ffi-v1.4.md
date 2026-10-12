@@ -276,9 +276,9 @@ x 4 framebuffer bytes after 60 `run_frame` calls with no input, with the default
 
 | Asset (every `v*` release, each with a `.sha256`) | Through | game_id | Golden |
 |---|---|---|---|
-| `durian-hello.neo` (Durian's MIT `tests/roms/bin/hello.neo`) | `create` | `neo-0999-` + its P hash | `fef1117855f638ce` (approved 2026-10-12) |
+| `durian-hello.neo` (Durian's MIT `tests/roms/bin/hello.neo`) | `create` | `neo-0999-eb6fa13e` | `fef1117855f638ce` (approved 2026-10-12) |
 | `durian-hello.zip`: the same chips as a set, `durianhello` | `create_files` | `durianhello` | the same frame: `fef1117855f638ce` |
-| `durian-helloc.zip`: a clone, `durianhelloc` (parent `durianhello`), holding only its own P ROM, whose greeting reads differently | `create_files` with `durian-hello.zip` as `files[1]` | `durianhelloc` | pinned when built, frame sent for review |
+| `durian-helloc.zip`: a clone, `durianhelloc` (parent `durianhello`), holding only its own P ROM, whose greeting reads differently | `create_files` with `durian-hello.zip` as `files[1]` | `durianhelloc` | `b2801006ca10cdde` (proposed; frame sent for review) |
 | `durian-hello.NOTICE.txt` (MIT, what the files are) | | | |
 
 The two test sets are Durian's own programs, not MAME's. They join the set database from a small
@@ -286,6 +286,34 @@ hand-written list, `scripts/setdb-durian.txt`, which `make-setdb.py` appends aft
 CC0 entries. Their titles are "Durian Hello" and "Durian Hello (clone)". A generator in
 durian-test builds both zips deterministically (fixed timestamps, member order and compression),
 and a test pins their sha256s and boots them, as `fig-make-test-disc` does for Fig's test disc.
+
+## Implementation notes (durian-ffi)
+
+These are choices the frozen text leaves open, as implemented and tested in
+`durian-ffi/tests/files.rs`. None of them changes the ABI.
+
+- **The game needs a P chip.** The set `files[0]` names must have at least one of its P-ROM
+  chips among `files[0]`'s members. A zip whose CRCs match only a set's S, M, V or C chips (a
+  homebrew reusing a sound driver, say) is assembled from its chip names instead.
+- **Ties** between sets holding the same number of chips go to the one whose name matches
+  `files[0]`'s stem, then to a parent over a clone.
+- **Memory.** Each chip is inflated through a 64 KiB window into a buffer of the chip's size,
+  copied into the cart's region, and freed before the next chip. The peak is therefore the cart,
+  one chip, and 64 KiB (not "straight into the cart's buffers", which the database's
+  interleaved layouts do not allow without a second copy). Everything but the cart is freed
+  before `create_files` returns.
+- **The end record** is looked for in a zip's last 22 bytes first, and in its last 64 KiB only
+  when the zip has a comment. So for an unused candidate, the reads are its first 4 bytes (the
+  magic), the end record and the central directory.
+- **Refused before any chip is read:** the BIOS set, a protected set, a cart over budget, and a
+  missing parent.
+- **Zip64 and encrypted members** are `FB_ERR_ROM`. No Neo Geo set needs them.
+- **The calendar across a reset.** A reset re-seeds the calendar the app set, plus the emulated
+  time since (frames x 264/15625 s), so the app need not call `set_rtc` again after `reset`.
+- **`sram_write`** powers the machine on again from the restored save, since the boot reads the
+  backup RAM. A restore before the first frame is therefore exactly a cold boot with that save.
+- **`fb_durian_create`** (a `.neo` in memory) and `create_files` with a `.neo` give the same
+  game_id and the same frame.
 
 ## History
 

@@ -56,7 +56,7 @@ fn sram(c: *mut FbCore) -> Vec<u8> {
 #[test]
 fn versions() {
     assert_eq!(fb_durian_abi_version(), 1);
-    assert_eq!(fb_durian_abi_minor(), 3);
+    assert_eq!(fb_durian_abi_minor(), 4);
 }
 
 #[test]

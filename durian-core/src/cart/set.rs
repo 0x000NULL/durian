@@ -68,6 +68,11 @@ impl SetEntry {
         self.regions.iter().flat_map(|r| r.roms.iter()).filter(|r| r.name.is_some())
     }
 
+    /// The bytes the assembled cart takes: every region's size (P may come out smaller).
+    pub fn cart_bytes(&self) -> usize {
+        self.regions.iter().map(|r| r.size).sum()
+    }
+
     /// Why Durian cannot run this set yet, if it cannot.
     pub fn unsupported(&self) -> Option<String> {
         if let Some(s) = &self.slot {
@@ -193,6 +198,36 @@ impl SetDb {
             return Some(s);
         }
         self.sets.iter().filter(|s| s.files().next().is_some() && complete(s)).max_by_key(|s| (s.files().count(), s.parent.is_none()))
+    }
+
+    /// The set one zip holds, by its members' CRCs alone (CORE-ABI v1.4, docs/ffi-v1.4.md): the
+    /// set with the most of its chips among `crcs`, at least one of them a P chip. `stem`, the
+    /// zip's name, decides only between sets that tie, and then a parent beats a clone. A split
+    /// clone zip names its clone (its own chips are the clone's alone); the chips it lacks come
+    /// from the parent (`missing`).
+    pub fn best(&self, stem: &str, crcs: &[u32]) -> Option<&SetEntry> {
+        let held = |s: &SetEntry| {
+            let mut seen: Vec<u32> = s.files().filter_map(|r| r.crc).filter(|c| crcs.contains(c)).collect();
+            seen.sort_unstable();
+            seen.dedup();
+            seen.len()
+        };
+        let has_p = |s: &SetEntry| {
+            s.regions
+                .iter()
+                .filter(|r| r.region == Region::Cart(Area::P))
+                .flat_map(|r| &r.roms)
+                .any(|r| r.crc.is_some_and(|c| crcs.contains(&c)))
+        };
+        self.sets.iter().filter(|s| has_p(s)).max_by_key(|s| (held(s), s.name.eq_ignore_ascii_case(stem), s.parent.is_none()))
+    }
+
+    /// The CRCs of `set`'s chips that `crcs` does not hold, each once.
+    pub fn missing(&self, set: &SetEntry, crcs: &[u32]) -> Vec<u32> {
+        let mut m: Vec<u32> = set.files().filter_map(|r| r.crc).filter(|c| !crcs.contains(c)).collect();
+        m.sort_unstable();
+        m.dedup();
+        m
     }
 
     /// Assembles `set` into a cart. `fetch` returns a chip's bytes, found by CRC (then name).
@@ -364,6 +399,19 @@ mod tests {
     fn database_parses_and_knows_the_exit_titles() {
         let db = SetDb::get();
         assert_eq!(db.sets.len(), 307 + 2, "the pinned software list, then Durian's two test sets");
+        // by CRCs alone: Metal Slug's chips under any name, and a split clone's own chips
+        let mslug = db.find("mslug").unwrap();
+        let crcs: Vec<u32> = mslug.files().filter_map(|r| r.crc).collect();
+        assert_eq!(db.best("Metal Slug (1996)", &crcs).map(|s| s.name.as_str()), Some("mslug"));
+        assert!(db.missing(mslug, &crcs).is_empty());
+        assert!(mslug.cart_bytes() > 16 << 20);
+        let clone = db.find("durianhelloc").unwrap();
+        let own: Vec<u32> =
+            clone.files().filter_map(|r| r.crc).filter(|c| !db.find("durianhello").unwrap().files().any(|p| p.crc == Some(*c))).collect();
+        assert_eq!(own.len(), 1, "the clone's own P");
+        assert_eq!(db.best("x", &own).map(|s| s.name.as_str()), Some("durianhelloc"));
+        assert_eq!(db.missing(clone, &own).len(), 3, "S, M and the C pair (one CRC: the lanes match) from the parent");
+        assert_eq!(db.best("x", &[0x1234_5678]).map(|s| s.name.as_str()), None, "no P chip, no set");
         for name in ["mslug", "samsho2", "kof96", "blazstar", "pbobblen", "tophuntr"] {
             let s = db.find(name).unwrap_or_else(|| panic!("{name}"));
             assert_eq!(s.unsupported(), None, "{name}");

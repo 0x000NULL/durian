@@ -1,9 +1,9 @@
 //! Durian's C ABI for the Fruit Basket mobile apps: `fb_durian_*`, as specified by fruit-basket-ios
-//! `docs/CORE-ABI.md`: all of v1.0 and v1.1, plus v1.3's 4:3 display flag. Nothing of v1.2 (one
-//! screen, no touch, no lid). The v1.4 calls Durian needs (zip sets through `FbFile`, the
-//! machine, the calendar, the cabinet) are in `docs/ffi-v1.4.md` (frozen) and arrive when
-//! the apps agree it; until then `fb_durian_abi_minor()` reports 3. This crate is an rlib; each
-//! app's one native library links it. Never add frontend dependencies here: it must build for
+//! `docs/CORE-ABI.md`: all of v1.0 and v1.1, v1.3's 4:3 display flag and `FbFile` type, and
+//! v1.4 (`docs/ffi-v1.4.md`, frozen): zip sets through `FbFile` (`files.rs`, `zip.rs`), the
+//! machine, the calendar and the cabinet. Nothing of v1.2 (one screen, no touch, no lid). Plus
+//! one Durian extra outside CORE-ABI, `fb_durian_set_name`. This crate is an rlib; each app's
+//! one native library links it. Never add frontend dependencies here: it must build for
 //! aarch64-apple-ios(-sim) and aarch64-linux-android.
 //!
 //! Every function accepts a NULL core and returns an error or zero. No panic crosses the
@@ -33,11 +33,16 @@ use std::cell::Cell;
 use std::collections::VecDeque;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
+use durian_core::bios::calls::{Cab, Coinage};
 use durian_core::{NVRAM_SIZE, NeoGeo, SCREEN_H, SCREEN_W, Settings, VISIBLE_W, input};
 
+mod files;
+#[doc(hidden)]
+pub mod zip;
+
 pub const ABI_VERSION: u32 = 1;
-/// The minor CORE-ABI version implemented: v1.3 (the 4:3 flag) until v1.4 is agreed.
-pub const ABI_MINOR: u32 = 3;
+/// The minor CORE-ABI version implemented: v1.4.
+pub const ABI_MINOR: u32 = 4;
 /// The core's version string, for the apps' about screens.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// What `fb_durian_audio_read` produces.
@@ -102,6 +107,41 @@ pub struct FbDisplay {
     pub tv_par_num: u32,
     pub tv_par_den: u32,
     pub flags: u32,
+}
+
+/// v1.3 `FbFile`: one file, read through the app's callback. In v1.4's calls every read
+/// happens inside the call and nothing is kept.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct FbFile {
+    pub name: *const std::ffi::c_char,
+    pub size: u64,
+    pub ctx: *mut std::ffi::c_void,
+    pub read: Option<unsafe extern "C" fn(*mut std::ffi::c_void, u64, *mut u8, usize) -> i64>,
+}
+
+const _: () = assert!(std::mem::size_of::<FbFile>() == 32 || std::mem::size_of::<usize>() != 8);
+
+/// v1.4 `FbDurianCab`: the operator's settings (docs/ffi-v1.4.md §4).
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FbDurianCab {
+    pub free_play: u32,
+    pub coins: [u32; 2],
+    pub credits: [u32; 2],
+    pub demo_sound: u32,
+}
+
+const _: () = assert!(std::mem::size_of::<FbDurianCab>() == 24);
+
+impl FbDurianCab {
+    /// The core's cab settings, or `None` for an out-of-range value.
+    fn cab(&self) -> Option<Cab> {
+        let flag = |v: u32| (v <= 1).then_some(v == 1);
+        let n = |v: u32| (1..=9).contains(&v).then_some(v as u8);
+        let slot = |i: usize| Some(Coinage { coins: n(self.coins[i])?, credits: n(self.credits[i])? });
+        Some(Cab { free_play: flag(self.free_play)?, coinage: [slot(0)?, slot(1)?], demo_sound: flag(self.demo_sound)? })
+    }
 }
 
 /// A CORE-ABI mask bit and the Neo Geo control it drives (`durian_core::input`), by position as
@@ -177,10 +217,20 @@ pub struct FbCore {
     save_dirty: Cell<bool>,
     /// Host inputs, re-applied after reset and state load.
     masks: [u32; 2],
+    /// The game's title and game_id (v1.4).
+    title: String,
+    game_id: String,
+    /// Whether a frame has run: power-on settings apply at once before it, at the next reset
+    /// after it.
+    ran: bool,
+    /// The calendar the app set (local Unix seconds) and the frames run since, so a reset
+    /// carries the clock on.
+    rtc: Option<(i64, u64)>,
 }
 
 impl FbCore {
-    fn new(cart: durian_core::Cart, settings: Settings) -> FbCore {
+    fn new(game: files::Game, settings: Settings) -> FbCore {
+        let files::Game { cart, title, game_id } = game;
         let ngh = cart.header().map_or(0, |h| h.ngh);
         let cart_id = fnv1a_from(fnv1a(&cart.p), &ngh.to_le_bytes());
         let ng = NeoGeo::with_settings(cart, settings);
@@ -189,6 +239,10 @@ impl FbCore {
             poisoned: Cell::new(false),
             settings,
             cart_id,
+            title,
+            game_id,
+            ran: false,
+            rtc: None,
             rgba: vec![0xFF; FRAME_BYTES],
             audio: VecDeque::with_capacity(AUDIO_CAP),
             resampler: Resampler::default(),
@@ -219,10 +273,22 @@ impl FbCore {
         self.ng.load_nvram(&nvram);
         // the boot reads the backup RAM: start over from it
         self.ng.reset();
+        if let Some((secs, frames)) = self.rtc {
+            let elapsed = (frames * FPS.1 as u64 / FPS.0 as u64) as i64;
+            self.ng.set_calendar(calendar(secs + elapsed));
+        }
         self.audio.clear();
         self.resampler = Resampler::default();
         self.apply_inputs();
         self.convert_frame();
+    }
+
+    /// A power-on setting changed: before the first frame it applies at once (a power-on with
+    /// it); after, it waits for the next reset.
+    fn power_setting(&mut self) {
+        if !self.ran {
+            self.reset();
+        }
     }
 
     fn state_save(&self) -> Vec<u8> {
@@ -257,6 +323,10 @@ impl FbCore {
 
     fn run_frame(&mut self) {
         self.ng.run_frame();
+        self.ran = true;
+        if let Some((_, frames)) = self.rtc.as_mut() {
+            *frames += 1;
+        }
         let h = self.nvram_hash();
         if h != self.save_hash.get() {
             self.save_hash.set(h);
@@ -287,14 +357,43 @@ impl FbCore {
     }
 }
 
-/// A cart as durian-core takes it from one file in memory: a `.neo`.
-fn load(rom: &[u8]) -> Option<durian_core::Cart> {
-    if !durian_core::cart::neo::is_neo(rom) {
-        return None;
+/// The MVS calendar for local Unix seconds (the chip keeps a two-digit year).
+fn calendar(secs: i64) -> durian_core::rtc::Calendar {
+    // days to civil (proleptic Gregorian)
+    let (days, rem) = (secs.div_euclid(86_400), secs.rem_euclid(86_400));
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = (doy - (153 * mp + 2) / 5 + 1) as u32;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    let year = 2000 + year.rem_euclid(100) as u32;
+    let (h, m, s) = ((rem / 3600) as u32, (rem / 60 % 60) as u32, (rem % 60) as u32);
+    durian_core::rtc::Calendar::from_civil(year, month, day, h, m, s)
+}
+
+/// Writes `s` snprintf style: at most `cap - 1` bytes and a NUL when `cap > 0`; returns the
+/// full length.
+unsafe fn put_str(s: &str, out: *mut std::ffi::c_char, cap: usize) -> usize {
+    if !out.is_null() && cap > 0 {
+        let n = s.len().min(cap - 1);
+        unsafe {
+            std::ptr::copy_nonoverlapping(s.as_ptr(), out.cast::<u8>(), n);
+            *out.add(n) = 0;
+        }
     }
-    let (cart, _) = durian_core::cart::neo::parse(rom, "game.neo").ok()?;
-    cart.validate().ok()?;
-    Some(cart)
+    s.len()
+}
+
+/// The app's `FbFile` array, names copied; `Arg` for a NULL array, name or read.
+unsafe fn sources(files: *const FbFile, count: usize) -> Result<Vec<(String, zip::Source)>, files::Refused> {
+    if files.is_null() || count == 0 {
+        return Err(files::Refused::Arg);
+    }
+    unsafe { std::slice::from_raw_parts(files, count) }.iter().map(|f| files::source(f.name, f.size, f.ctx, f.read)).collect()
 }
 
 /// Splits a state into its machine bytes, if its magic, version and cart identity match.
@@ -401,7 +500,7 @@ pub unsafe extern "C" fn fb_durian_create(
     out: *mut FbStatus,
 ) -> *mut FbCore {
     let Some(rom) = (unsafe { bytes(rom, rom_len) }) else { return give(None, FbStatus::ErrArg, out) };
-    let core = catch_unwind(|| load(rom).map(|cart| FbCore::new(cart, Settings::default())));
+    let core = catch_unwind(|| files::neo_bytes(rom).map(|g| FbCore::new(g, Settings::default())));
     give(core.ok().flatten(), FbStatus::ErrRom, out)
 }
 
@@ -586,9 +685,124 @@ pub unsafe extern "C" fn fb_durian_buffer_free(ptr: *mut u8, len: usize) {
     }
 }
 
+/// v1.4. A game made of files: `files[0]` is the game (a zip set or a `.neo`, told apart by
+/// content), `files[1..]` only candidates for a clone's parent, found by member CRCs (an unused
+/// candidate has only its central directory read). Every read happens inside this call; nothing
+/// is kept. Refused: `FB_ERR_ARG` for a NULL array, count 0, a NULL name or read; `FB_ERR_ROM`
+/// for anything the core will not run (docs/ffi-v1.4.md §1).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn fb_durian_create_files(files: *const FbFile, count: usize, out: *mut FbStatus) -> *mut FbCore {
+    let got = catch_unwind(AssertUnwindSafe(|| {
+        let srcs = unsafe { sources(files, count) }?;
+        files::open(&srcs)
+    }));
+    match got {
+        Ok(Ok(g)) => give(catch_unwind(AssertUnwindSafe(|| FbCore::new(g, Settings::default()))).ok(), FbStatus::ErrRom, out),
+        Ok(Err(files::Refused::Arg)) => give(None, FbStatus::ErrArg, out),
+        _ => give(None, FbStatus::ErrRom, out),
+    }
+}
+
+/// v1.4, core-less. The parent set a zip needs ("" when it needs none); 0 for a NULL file or a
+/// file that is not a zip. Reads only the central directory. snprintf style.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn fb_durian_parent_set(file: *const FbFile, out: *mut std::ffi::c_char, cap: usize) -> usize {
+    unsafe { core_less(file, out, cap, files::parent_set) }
+}
+
+/// Durian extra, outside CORE-ABI, core-less. The canonical set a zip holds ("" for an unknown,
+/// BIOS or refused one); 0 for a NULL file or a file that is not a zip. Reads only the central
+/// directory. snprintf style.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn fb_durian_set_name(file: *const FbFile, out: *mut std::ffi::c_char, cap: usize) -> usize {
+    unsafe { core_less(file, out, cap, files::set_name) }
+}
+
+unsafe fn core_less(file: *const FbFile, out: *mut std::ffi::c_char, cap: usize, f: fn(&str, &zip::Source) -> Option<String>) -> usize {
+    let got = catch_unwind(AssertUnwindSafe(|| {
+        let f0 = unsafe { file.as_ref() }?;
+        let (name, src) = files::source(f0.name, f0.size, f0.ctx, f0.read).ok()?;
+        f(&name, &src)
+    }));
+    match got.ok().flatten() {
+        Some(s) => unsafe { put_str(&s, out, cap) },
+        None => unsafe { put_str("", out, cap) },
+    }
+}
+
+/// v1.4. The game's title (the set database's, or the `.neo` header's). snprintf style.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn fb_durian_title(core: *const FbCore, out: *mut std::ffi::c_char, cap: usize) -> usize {
+    let s = unsafe { with_ref(core, String::new(), |c| c.title.clone()) };
+    unsafe { put_str(&s, out, cap) }
+}
+
+/// v1.4. The game's identity: the canonical set name, or `neo-<ngh>-<P hash>`; `[a-z0-9_-]`, at
+/// most 32 bytes. snprintf style.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn fb_durian_game_id(core: *const FbCore, out: *mut std::ffi::c_char, cap: usize) -> usize {
+    let s = unsafe { with_ref(core, String::new(), |c| c.game_id.clone()) };
+    unsafe { put_str(&s, out, cap) }
+}
+
+/// v1.4. The machine: system 0 MVS, 1 AES; region 0 Japan, 1 USA, 2 Europe. A power-on
+/// setting: at once before the first frame, else at the next reset. Unknown values are
+/// `FB_ERR_ARG` and change nothing.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn fb_durian_set_machine(core: *mut FbCore, system: u32, region: u32) -> FbStatus {
+    if system > 1 || region > 2 {
+        return unsafe { bad_arg(core) };
+    }
+    let dead = unsafe { dead_status(core) };
+    unsafe {
+        with_mut(core, dead, |c| {
+            c.settings.mvs = system == 0;
+            c.settings.country = region as u8;
+            c.power_setting();
+            FbStatus::Ok
+        })
+    }
+}
+
+/// v1.4. The operator's settings (free play, coinage, demo sound). A power-on setting, as
+/// `set_machine`. Out of range (flags other than 0/1, coins or credits outside 1-9) or NULL is
+/// `FB_ERR_ARG` and changes nothing.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn fb_durian_set_cab(core: *mut FbCore, cab: *const FbDurianCab) -> FbStatus {
+    let Some(cab) = (unsafe { cab.as_ref() }).and_then(FbDurianCab::cab) else { return unsafe { bad_arg(core) } };
+    let dead = unsafe { dead_status(core) };
+    unsafe {
+        with_mut(core, dead, |c| {
+            c.settings.cab = cab;
+            c.power_setting();
+            FbStatus::Ok
+        })
+    }
+}
+
+/// v1.4. The MVS calendar, set to this local time; it runs on emulated time from there. Call
+/// after create and after every state_load. An AES has no calendar.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn fb_durian_set_rtc(core: *mut FbCore, local_unix_secs: i64) {
+    unsafe {
+        with_mut(core, (), |c| {
+            c.rtc = Some((local_unix_secs, 0));
+            c.ng.set_calendar(calendar(local_unix_secs));
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn calendars() {
+        let c = calendar(0);
+        assert_eq!((c.year, c.month, c.day, c.hour), (0x70, 1, 1, 0), "1970-01-01, BCD year");
+        let c = calendar(1_791_806_400); // 2026-10-12 12:00:00
+        assert_eq!(c, durian_core::rtc::Calendar::default(), "the headless default: Monday 2026-10-12 12:00");
+    }
 
     #[test]
     fn the_resampler_makes_160_of_147() {

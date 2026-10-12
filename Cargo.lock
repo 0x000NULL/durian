@@ -514,7 +514,10 @@ name = "durian-ffi"
 version = "0.0.0"
 dependencies = [
  "durian-core",
+ "durian-test",
+ "miniz_oxide 0.8.9",
  "png",
+ "zip",
 ]
 
 [[package]]

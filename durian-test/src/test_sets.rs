@@ -27,13 +27,7 @@ pub fn hello_chips() -> Vec<Chip> {
     let (cart, _) = neo::parse(HELLO, "hello.neo").expect("hello.neo");
     let c1: Vec<u8> = cart.c.iter().step_by(2).copied().collect();
     let c2: Vec<u8> = cart.c.iter().skip(1).step_by(2).copied().collect();
-    vec![
-        ("dh-p1.p1", word_swap(&cart.p)),
-        ("dh-s1.s1", cart.s.clone()),
-        ("dh-m1.m1", cart.m.clone()),
-        ("dh-c1.c1", c1),
-        ("dh-c2.c2", c2),
-    ]
+    vec![("dh-p1.p1", word_swap(&cart.p)), ("dh-s1.s1", cart.s.clone()), ("dh-m1.m1", cart.m.clone()), ("dh-c1.c1", c1), ("dh-c2.c2", c2)]
 }
 
 /// The clone's own chip: hello's P with the greeting changed (the same length).
