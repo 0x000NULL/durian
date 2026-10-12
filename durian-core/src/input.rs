@@ -1,6 +1,6 @@
 //! The players' controls as one active-high mask: player 1 in bits 0-11, player 2 in bits
-//! 16-27. On MVS `SELECT` is the coin slot (CORE-ABI maps Select to Coin); `SERVICE` is the
-//! cabinet's service button.
+//! 16-27. `COIN` is the player's coin slot (MVS; CORE-ABI carries it on L), `SERVICE` the
+//! cabinet's service button (CORE-ABI: L3).
 
 pub const UP: u32 = 1 << 0;
 pub const DOWN: u32 = 1 << 1;

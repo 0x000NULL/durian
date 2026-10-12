@@ -514,6 +514,7 @@ name = "durian-ffi"
 version = "0.0.0"
 dependencies = [
  "durian-core",
+ "png",
 ]
 
 [[package]]

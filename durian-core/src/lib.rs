@@ -36,6 +36,11 @@ pub const FIRST_ACTIVE_LINE: u32 = (lspc::ACTIVE_COUNTER - lspc::FIRST_COUNTER) 
 /// Frames without a watchdog kick before the system resets (wiki "Watchdog": about 8 frames).
 pub const WATCHDOG_FRAMES: u32 = 8;
 
+/// The layout version of [`NeoGeo::save_state`]: the frontend's slots and durian-ffi's states
+/// carry it, and refuse another. 2: the YM2610 carries the FM core (M4); 3: the RTC (M5);
+/// 4: BIOS screens; 5: cab settings.
+pub const STATE_VERSION: u32 = 5;
+
 /// The save file's size ([`NeoGeo::nvram`]): the memory card, then the backup RAM.
 pub const NVRAM_SIZE: usize = board::CARD_SIZE + 0x10000;
 
