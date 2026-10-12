@@ -35,8 +35,12 @@ pub const FIRST_ACTIVE_LINE: u32 = (lspc::ACTIVE_COUNTER - lspc::FIRST_COUNTER) 
 /// Frames without a watchdog kick before the system resets (wiki "Watchdog": about 8 frames).
 pub const WATCHDOG_FRAMES: u32 = 8;
 
+/// The save file's size ([`NeoGeo::nvram`]): the memory card, then the backup RAM.
+pub const NVRAM_SIZE: usize = board::CARD_SIZE + 0x10000;
+
 /// The machine's configuration.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "savestate", derive(serde::Serialize, serde::Deserialize))]
 pub struct Settings {
     /// MVS (arcade: coins, backup RAM, soft DIPs) or AES (home).
     pub mvs: bool,
@@ -171,6 +175,68 @@ impl NeoGeo {
         self.frames += 1;
     }
 
+    /// The non-volatile memory, as a save file holds it: the memory card (2 KiB) then the backup
+    /// RAM (64 KiB, the MVS's settings, bookkeeping and the games' blocks; unused on AES).
+    pub fn nvram(&self) -> Vec<u8> {
+        let mut v = Vec::with_capacity(NVRAM_SIZE);
+        v.extend_from_slice(&self.board.card);
+        v.extend_from_slice(&self.board.bram);
+        v
+    }
+
+    /// Restores [`NeoGeo::nvram`] bytes. A short file fills what it covers (a card-only file
+    /// keeps the backup RAM as it is).
+    pub fn load_nvram(&mut self, data: &[u8]) {
+        let (card, bram) = data.split_at(data.len().min(board::CARD_SIZE));
+        self.board.card[..card.len()].copy_from_slice(card);
+        let n = bram.len().min(self.board.bram.len());
+        self.board.bram[..n].copy_from_slice(&bram[..n]);
+    }
+
+    /// The machine's state: the 68000, the board (RAM, backup RAM, the LSPC, the sound board)
+    /// and the HLE. The cart, the system ROM image, the SFIX and the memory card are not in it.
+    #[cfg(feature = "savestate")]
+    pub fn save_state(&self) -> Vec<u8> {
+        let s = StateRef {
+            cpu: &self.cpu,
+            board: &self.board,
+            hle: &self.hle,
+            settings: self.settings,
+            frames: self.frames,
+            watchdog_resets: self.watchdog_resets,
+        };
+        bincode::serialize(&s).expect("a NeoGeo always serializes")
+    }
+
+    /// Restores a [`NeoGeo::save_state`] state. The cart, the system ROM image and the memory
+    /// card stay (the card is removable media: a load never rolls a save back). The picture
+    /// keeps showing until the next frame redraws it.
+    #[cfg(feature = "savestate")]
+    pub fn load_state(&mut self, data: &[u8]) -> Result<(), String> {
+        let s: State = bincode::deserialize(data).map_err(|e| e.to_string())?;
+        let mut board = s.board;
+        if board.ram.len() != self.board.ram.len() || board.bram.len() != self.board.bram.len() {
+            return Err("not a Durian state".into());
+        }
+        std::mem::swap(&mut board.cart, &mut self.board.cart);
+        std::mem::swap(&mut board.bios, &mut self.board.bios);
+        std::mem::swap(&mut board.sfix, &mut self.board.sfix);
+        std::mem::swap(&mut board.card, &mut self.board.card);
+        board.card_inserted = self.board.card_inserted;
+        board.card_write_protect = self.board.card_write_protect;
+        board.lspc.refresh_rgb();
+        let trace = self.hle.trace.take();
+        self.cpu = s.cpu;
+        self.board = board;
+        self.hle = s.hle;
+        self.hle.trace = trace;
+        self.settings = s.settings;
+        self.frames = s.frames;
+        self.watchdog_resets = s.watchdog_resets;
+        self.audio.clear();
+        Ok(())
+    }
+
     /// The guest's self-check log (Durian's test programs: "DLOG" at $10E000), if present.
     pub fn guest_log(&self) -> Option<String> {
         let r = &self.board.ram[0xE000..];
@@ -180,4 +246,26 @@ impl NeoGeo {
         let len = (u16::from_be_bytes([r[4], r[5]]) as usize).min(0x7F0);
         Some(String::from_utf8_lossy(&r[6..6 + len]).into_owned())
     }
+}
+
+#[cfg(feature = "savestate")]
+#[derive(serde::Serialize)]
+struct StateRef<'a> {
+    cpu: &'a M68k,
+    board: &'a Board,
+    hle: &'a bios::Hle,
+    settings: Settings,
+    frames: u64,
+    watchdog_resets: u32,
+}
+
+#[cfg(feature = "savestate")]
+#[derive(serde::Deserialize)]
+struct State {
+    cpu: M68k,
+    board: Board,
+    hle: bios::Hle,
+    settings: Settings,
+    frames: u64,
+    watchdog_resets: u32,
 }
