@@ -252,6 +252,7 @@ impl Hle {
             CREDIT_CHECK => calls::credit_check(b),
             CREDIT_DOWN => calls::credit_down(b),
             READ_CALENDAR => calls::read_calendar(b),
+            SETUP_CALENDAR => calls::setup_calendar(b),
             FIX_CLEAR => calls::fix_clear(b),
             CARD => {
                 let args = (b.read8(ram::CARD_COMMAND), b.read16(ram::CARD_FCB), b.read16(ram::CARD_SUB), b.read16(ram::CARD_SIZE));

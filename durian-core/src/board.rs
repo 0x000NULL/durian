@@ -16,6 +16,7 @@
 
 use crate::cart::Cart;
 use crate::input;
+use crate::rtc::Rtc;
 use crate::sound::Sound;
 use crate::video::lspc::Lspc;
 
@@ -54,10 +55,8 @@ pub struct Board {
     pub card_unlock: [bool; 2],
     /// Frames since the watchdog was last kicked.
     pub watchdog: u32,
-    /// The RTC's serial lines (REG_RTCCTRL): data in, clock, strobe.
-    pub rtc_ctrl: u8,
-    /// The calendar READ_CALENDAR reports, BCD: year, month, day, weekday, hour, minute, second.
-    pub rtc: [u8; 7],
+    /// The MVS's calendar clock, on REG_RTCCTRL and REG_STATUS_A bits 6-7 (`rtc.rs`).
+    pub rtc: Rtc,
     /// 68000 clocks since power-on (the bus counts them).
     pub clock: u64,
 }
@@ -83,8 +82,7 @@ impl Board {
             card_write_protect: false,
             card_unlock: [false; 2],
             watchdog: 0,
-            rtc_ctrl: 0,
-            rtc: [0x26, 0x10, 0x12, 0x01, 0x12, 0x00, 0x00],
+            rtc: Rtc::default(),
             clock: 0,
         }
     }
@@ -128,8 +126,12 @@ impl Board {
         if self.input & input::SERVICE != 0 {
             v |= 4;
         }
-        // the RTC's TP and data lines (bits 6 and 7) come from the RTC at M5
-        !v & 0x3F
+        let mut lines = !v & 0x3F;
+        // the RTC's time pulse and DATA OUT (an MVS part; an AES reads them low)
+        if self.mvs {
+            lines |= ((self.rtc.tp(self.clock) as u8) << 6) | ((self.rtc.data_out(self.clock) as u8) << 7);
+        }
+        lines
     }
 
     fn status_b(&self) -> u8 {
@@ -320,7 +322,7 @@ impl Board {
             }
             0x380000 => {
                 if a & 1 == 1 && a & 0xF0 == 0x50 {
-                    self.rtc_ctrl = v & 7;
+                    self.rtc.write(v & 7, self.clock);
                 }
             }
             0x3A0000 => {

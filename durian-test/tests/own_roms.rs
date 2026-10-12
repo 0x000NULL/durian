@@ -93,3 +93,14 @@ fn lspc_passes_its_checks() {
     assert_eq!(colours(100), [0x828282, 0x868686], "grey $0888 / $8888");
     assert_eq!(colours(124), [0xFB0000, 0xFF0404], "red $4F00 / $CF00");
 }
+
+/// rtc (tests/roms/rtc) passes its own checks on an MVS: READ_CALENDAR reads the fixed test date
+/// and counts, SETUP_CALENDAR sets it across a year end, and the raw uPD4990A lines read the time,
+/// set it, and show the time pulse.
+#[test]
+fn rtc_passes_its_checks() {
+    let ng = durian_test::run(&durian_test::workspace().join("tests/roms/bin/rtc.neo"), 420).unwrap();
+    let log = ng.guest_log().expect("rtc wrote its log");
+    assert!(log.contains("rtc: 6/6 passed"), "{log}");
+    assert_eq!(ng.watchdog_resets, 0);
+}

@@ -32,7 +32,7 @@ const LEFT: usize = (SCREEN_W - VISIBLE_W) / 2;
 /// durian-core's save-state format. `NeoGeo::save_state` is bincode of the machine with no
 /// version field of its own, so the slot header carries this number: raise it whenever
 /// durian-core's state layout changes, so older slots are listed as an older version, not loaded.
-pub const STATE_VERSION: u32 = 2; // 2: the YM2610 carries the FM core (M4)
+pub const STATE_VERSION: u32 = 3; // 2: the YM2610 carries the FM core (M4); 3: the RTC (M5)
 
 /// Durian's slot files: `DURN`, [`STATE_VERSION`], a 256x192 BGR555 picture.
 pub const NEO_SLOTS: SlotFormat =
@@ -133,6 +133,12 @@ impl Console {
 
     /// Power cycle: the same cart booted afresh as `settings` says (the MVS/AES switch takes
     /// effect here); the memory card, the backup RAM and the host's buttons stay.
+    /// Sets the MVS calendar clock to the host's local time, as a real board's battery-kept RTC
+    /// would read (the window does this at every power-on; headless runs keep the fixed date).
+    pub fn set_host_calendar(&mut self) {
+        self.ng.set_calendar(host_calendar(chrono::Local::now().naive_local()));
+    }
+
     pub fn power_cycle(&mut self, settings: Settings) {
         let nvram = self.ng.nvram();
         let cart = std::mem::take(&mut self.ng.board.cart);
@@ -430,6 +436,14 @@ impl Platform for NeoGeoPlatform {
     }
 }
 
+/// The calendar for a host date and time (years outside 2000-2099 wrap into it, as the chip's
+/// two-digit year does).
+pub fn host_calendar(t: chrono::NaiveDateTime) -> durian_core::rtc::Calendar {
+    use chrono::{Datelike, Timelike};
+    let year = 2000 + (t.year().rem_euclid(100)) as u32;
+    durian_core::rtc::Calendar::from_civil(year, t.month(), t.day(), t.hour(), t.minute(), t.second())
+}
+
 #[cfg(test)]
 pub mod tests {
     use super::*;
@@ -609,6 +623,13 @@ pub mod tests {
         assert_eq!(c.ng.board.input, crate::input::A as u32);
         assert_eq!(c.ng.board.card[1], 9, "the card stays across a power cycle");
         assert!(c.save_dirty(), "and is still owed to its file");
+    }
+
+    #[test]
+    fn the_host_clock_sets_the_calendar() {
+        let t = chrono::NaiveDate::from_ymd_opt(2027, 3, 14).unwrap().and_hms_opt(15, 9, 26).unwrap();
+        let c = host_calendar(t);
+        assert_eq!((c.year, c.month, c.day, c.weekday, c.hour, c.minute, c.second), (0x27, 0x03, 0x14, 0, 0x15, 0x09, 0x26), "a Sunday");
     }
 
     #[test]

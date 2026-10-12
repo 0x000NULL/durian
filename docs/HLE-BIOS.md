@@ -104,7 +104,7 @@ BIOS_STATCHANGE and starts itself.
 | SYSTEM_RETURN ($C00444) | above |
 | SYSTEM_IO ($C0044A) | above |
 | CREDIT_CHECK / CREDIT_DOWN | BIOS_CREDIT_DEC against $D00034/5 (MVS; AES: always enough) |
-| READ_CALENDAR / SETUP_CALENDAR | BIOS_YEAR..SECOND in BCD from the RTC (the host clock, or a fixed time for tests) |
+| READ_CALENDAR / SETUP_CALENDAR | BIOS_YEAR..SECOND in BCD from and to the uPD4990A model (`rtc.rs`): the host clock in the window, a fixed date headless (COMPAT "The calendar") |
 | CARD ($C00468) | commands 0-7 on a 2 KiB 8-bit card in the documented format (header, directory, two FATs, 64-byte blocks), one card file per game |
 | CARD_ERROR ($C0046E) | the documented command/error table: a MESS_OUT message, or a silent format |
 | HOW_TO_PLAY ($C00474) | M5 |

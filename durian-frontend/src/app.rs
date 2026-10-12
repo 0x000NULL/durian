@@ -128,6 +128,7 @@ impl Session {
         volume: u8,
     ) -> Result<Self> {
         let mut console = Console::open_with(rom, machine)?;
+        console.set_host_calendar();
         let cart = &console.ng.board.cart;
         let game = if !cart.title.is_empty() && cart.title != cart.name { cart.title.clone() } else { game_title(rom) };
         println!("game: {game} [{}] on {}", console.code(), if machine.mvs { "MVS" } else { "AES" });
@@ -329,6 +330,7 @@ impl Session {
     pub fn reset(&mut self) {
         self.flush_save();
         self.console.power_cycle(self.machine);
+        self.console.set_host_calendar();
         self.resync();
     }
 

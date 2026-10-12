@@ -3,6 +3,7 @@
 
 use super::ram;
 use crate::board::Board;
+use crate::rtc::Calendar;
 
 /// "BACKUP RAM OK !",$80 at $D00010 marks an initialised backup RAM (wiki "Boot process").
 const BRAM_MAGIC: &[u8; 16] = b"BACKUP RAM OK !\x80";
@@ -247,12 +248,21 @@ pub fn credit_down(b: &mut Board) {
     }
 }
 
-/// READ_CALENDAR: the RTC's date and time into BIOS_YEAR..BIOS_SECOND (BCD).
+/// READ_CALENDAR: the RTC's date and time into BIOS_YEAR..BIOS_SECOND (BCD; the weekday from
+/// Sunday = 0).
 pub fn read_calendar(b: &mut Board) {
-    for i in 0..7 {
-        let v = b.rtc[i];
+    b.rtc.run_to(b.clock);
+    let c = b.rtc.now;
+    for (i, v) in [c.year, c.month, c.day, c.weekday, c.hour, c.minute, c.second].into_iter().enumerate() {
         b.write8(ram::YEAR + i as u32, v);
     }
+}
+
+/// SETUP_CALENDAR: BIOS_YEAR..BIOS_SECOND into the RTC.
+pub fn setup_calendar(b: &mut Board) {
+    let r: Vec<u8> = (0..7).map(|i| b.read8(ram::YEAR + i)).collect();
+    b.rtc.run_to(b.clock);
+    b.rtc.set(Calendar { year: r[0], month: r[1], day: r[2], weekday: r[3] & 7, hour: r[4], minute: r[5], second: r[6] });
 }
 
 /// FIX_CLEAR: the fix map to tile $FF, palette 0; columns 0 and 39 to tile $20.

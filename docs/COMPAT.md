@@ -16,6 +16,7 @@ the log block at $10E000 ("DLOG", a u16 big-endian length, text) and to the fix 
 | hello | the boot through the HLE BIOS (USER command 0, SYSTEM_RETURN, command 2), the fix layer, VBlank. The app golden | **passes** (M1): 2/2 on MVS and AES, the text on the fix layer, its VBlank counter running (`durian-test/tests/boot.rs`) |
 | lspc | the VRAM ports and modulo, the raster counter, VBlank's line, auto-animation, the timer IRQ (every 16 lines, repeating). Its screen: flips, a sticky chain with a half-width link, horizontal shrink 0-F, vertical shrink $FF-$1F, the 4- and 8-tile auto-animation, dark-bit swatches. Tiles from `scripts/make-lspc-tiles.py` | **passes** (M2): 6/6 (`own_roms.rs`); screen pinned in `tests/golden.toml` |
 | card | the memory card through the system ROM: CARD search (1), load (2) of its own save (NGH 0997, sub 0, a "DURIANCD" magic and a boot count), save (3), and CARD_ERROR formatting a blank card | **passes** (M3): boot counts 0, 1, 2 across reboots from the save file, on AES and MVS (`states.rs`, `a_memory_card_save_survives_a_reboot`) |
+| rtc | the MVS calendar: READ_CALENDAR reads the test date and counts seconds, SETUP_CALENDAR sets it across a year end; the raw uPD4990A lines (REG_RTCCTRL, REG_STATUS_A bits 6-7) read the time, set it and show the time pulse | **passes** (M5): 6/6 on MVS (`own_roms.rs`) |
 
 ## CPU suites
 
@@ -175,3 +176,16 @@ fetches it.
   KOF '96, Samurai Shodown II and Top Hunter load at game start, and Puzzle Bobble searches.
   KOF '96 played to a game over saves nothing (on MVS its records go to the backup RAM; on AES a
   low score sets no record).
+
+## The calendar (`rtc.rs`, the MVS's uPD4990A)
+
+- **It runs on emulated time** (12 MHz 68000 cycles), so a run is deterministic. The window sets
+  it to the host's local time at every power-on, as a battery-kept board clock would read.
+  Headless runs, the bench and the tests keep the fixed date, Monday 2026-10-12 12:00:00.
+- **The serial chain** is 52 bits: the 4-bit command register feeds the 48-bit time register,
+  whose bit 0 is DATA OUT. The time register shifts only in register-shift mode, so a time set is
+  48 data bits followed by command 2's bits. The month is binary in the chip, BCD in BIOS RAM.
+  Every year divisible by 4 is a leap year (a two-digit year).
+- **The time pulse** is 64 Hz at power-on (commands 4-7: 64/256/2048/4096 Hz; 8-B: every 1, 10,
+  30 or 60 s, a 50% square). Test mode (F) is ignored. **An AES has no RTC:** REG_STATUS_A bits
+  6-7 read 0.

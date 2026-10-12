@@ -11,6 +11,7 @@ pub mod board;
 pub mod cart;
 pub mod cpu;
 pub mod input;
+pub mod rtc;
 pub mod sound;
 pub mod video;
 
@@ -105,6 +106,12 @@ impl NeoGeo {
         self.board.watchdog = 0;
         self.board.sound.reset();
         self.cpu.reset(&mut self.board);
+    }
+
+    /// Sets the MVS calendar clock (the frontend: the host's local time at power-on; tests keep
+    /// the fixed default, `rtc::Calendar::default`).
+    pub fn set_calendar(&mut self, c: rtc::Calendar) {
+        self.board.rtc.set(c);
     }
 
     /// Sets the held buttons for the next frames (`input` bits).
