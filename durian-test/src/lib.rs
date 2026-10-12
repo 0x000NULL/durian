@@ -198,6 +198,29 @@ pub fn write_png(ng: &NeoGeo, path: &Path) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Writes 44.1 kHz 16-bit stereo frames (`NeoGeo::drain_audio`) as a WAV file.
+pub fn write_wav(frames: &[i16], path: &Path) -> anyhow::Result<()> {
+    let data = (frames.len() * 2) as u32;
+    let mut w = Vec::with_capacity(44 + data as usize);
+    w.extend_from_slice(b"RIFF");
+    w.extend_from_slice(&(36 + data).to_le_bytes());
+    w.extend_from_slice(b"WAVEfmt ");
+    w.extend_from_slice(&16u32.to_le_bytes());
+    w.extend_from_slice(&1u16.to_le_bytes()); // PCM
+    w.extend_from_slice(&2u16.to_le_bytes()); // stereo
+    w.extend_from_slice(&44_100u32.to_le_bytes());
+    w.extend_from_slice(&(44_100u32 * 4).to_le_bytes());
+    w.extend_from_slice(&4u16.to_le_bytes());
+    w.extend_from_slice(&16u16.to_le_bytes());
+    w.extend_from_slice(b"data");
+    w.extend_from_slice(&data.to_le_bytes());
+    for s in frames {
+        w.extend_from_slice(&s.to_le_bytes());
+    }
+    std::fs::write(path, w)?;
+    Ok(())
+}
+
 /// One line on what was loaded.
 pub fn boot_line(ng: &NeoGeo) -> String {
     let c = &ng.board.cart;

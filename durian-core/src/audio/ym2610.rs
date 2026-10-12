@@ -3,10 +3,12 @@
 //!
 //! The chip runs off the 8 MHz master clock. Its output rate is 8 MHz / 144 = 55.5 kHz: every
 //! output tick the SSG runs 9 of its 500 kHz ticks, ADPCM-B steps, and every third tick ADPCM-A
-//! decodes. The FM block keeps its registers here; its synthesis is Plum's OPN core, copied in at
-//! M4 (CLEAN-ROOM), and is silent until then.
+//! decodes, and the FM makes one sample. The FM is Plum's OPN core (`super::opn`, a copy;
+//! CLEAN-ROOM): the YM2610 has four of its six channels, numbered 2, 3, 5 and 6 (the core's 1, 2,
+//! 4 and 5), and its register layout is the OPN's, so FM writes pass through unchanged.
 
 use super::adpcm::{AdpcmA, AdpcmB};
+use super::opn::Opn;
 use super::ssg::Ssg;
 
 /// Master clocks per output tick (55.5 kHz).
@@ -15,13 +17,18 @@ pub const CLOCKS_PER_TICK: u32 = 144;
 pub const OUT_RATE: u32 = 44_100;
 /// The master clock.
 pub const MASTER: u32 = 8_000_000;
+/// The OPN core's channels the YM2610 has (its FM channels 2, 3, 5 and 6).
+pub const FM_CHANNELS: [usize; 4] = [1, 2, 4, 5];
+/// The FM's 9-bit channel outputs scaled to the ADPCM's range (provisional, COMPAT).
+const FM_SHIFT: u32 = 3;
 
 #[cfg_attr(feature = "savestate", derive(serde::Serialize, serde::Deserialize))]
 pub struct Ym2610 {
     /// The address latches of port 4 (A1 = 0) and port 6 (A1 = 1).
     pub addr: [u8; 2],
-    /// FM and timer registers, both halves (synthesis arrives with the FM core).
+    /// FM and timer registers, both halves, as written.
     pub fm_regs: Vec<u8>,
+    pub fm: Opn,
     pub ssg: Ssg,
     pub a: AdpcmA,
     pub b: AdpcmB,
@@ -53,6 +60,7 @@ impl Ym2610 {
         Ym2610 {
             addr: [0; 2],
             fm_regs: vec![0; 0x200],
+            fm: Opn::new(),
             ssg: Ssg::new(),
             a: AdpcmA::default(),
             b: AdpcmB::default(),
@@ -95,13 +103,21 @@ impl Ym2610 {
                 0x24 => self.timer_a_load = (self.timer_a_load & 3) | (v as u16) << 2,
                 0x25 => self.timer_a_load = (self.timer_a_load & !3) | (v as u16 & 3),
                 0x26 => self.timer_b_load = v,
-                0x27 => self.timer_control(v),
-                _ => self.fm_regs[reg as usize] = v,
+                0x27 => {
+                    self.timer_control(v);
+                    // bits 6-7: channel 3's special mode (the core's channel 2; no CSM on the YM2610)
+                    self.fm.set_ch3_special(v & 0xC0 != 0);
+                }
+                _ => {
+                    self.fm_regs[reg as usize] = v;
+                    self.fm.write(0, reg, v);
+                }
             }
         } else if reg < 0x30 {
             self.a.write(reg, v);
         } else {
             self.fm_regs[0x100 | reg as usize] = v;
+            self.fm.write(1, reg, v);
         }
     }
 
@@ -211,9 +227,17 @@ impl Ym2610 {
         let ssg = self.ssg.run(9);
         let (al, ar) = self.a.output();
         let (bl, br) = self.b.output();
+        self.fm.clock();
+        let (mut fl, mut fr) = (0i32, 0i32);
+        for ch in FM_CHANNELS {
+            let o = self.fm.output(ch) as i32;
+            let (pl, pr) = self.fm.pan(ch);
+            fl += if pl { o } else { 0 };
+            fr += if pr { o } else { 0 };
+        }
         // relative levels: the SSG is mono and analog on the board; COMPAT "YM2610" has the mix
-        let l = al + bl + ssg / 2;
-        let r = ar + br + ssg / 2;
+        let l = al + bl + ssg / 2 + (fl << FM_SHIFT);
+        let r = ar + br + ssg / 2 + (fr << FM_SHIFT);
         self.acc.0 += l as i64;
         self.acc.1 += r as i64;
         self.acc.2 += 1;
@@ -278,6 +302,43 @@ mod tests {
         assert_eq!(y.read(1), 0x0C);
         y.write(0, 0x30);
         assert_eq!(y.read(1), 0);
+    }
+
+    /// A tone on the YM2610's FM channel 2 (port 4/5 offset 1, the core's channel 1) through the
+    /// ports, the key-on code $F1; code $F0 (no channel 1 on the YM2610) keys nothing. The pitch
+    /// checks the sample rate: F-number x 2^(block - 1) x (8 MHz / 144) / 2^20.
+    #[test]
+    fn fm_tone_through_the_ports() {
+        let tone = |key: u8, a: u8| {
+            let mut y = Ym2610::new();
+            let mut w = |port: u8, r: u8, v: u8| {
+                y.write(port, r);
+                y.write(port + 1, v);
+            };
+            for op in [0x00u8, 0x04, 0x08, 0x0C] {
+                w(a, 0x31 + op, 0x01); // DT 0, MUL 1
+                w(a, 0x41 + op, 0x00); // TL 0
+                w(a, 0x51 + op, 0x1F); // AR 31
+                w(a, 0x81 + op, 0x0F); // RR 15
+            }
+            w(a, 0xB1, 0x07); // algorithm 7: four carriers
+            w(a, 0xB5, 0xC0); // left and right
+            w(a, 0xA5, 0x22); // block 4
+            w(a, 0xA1, 0x69); // F-number $269: 261.5 Hz (middle C)
+            w(0, 0x28, key);
+            let mut out = Vec::new();
+            y.run(MASTER, &[], &[], &mut out);
+            out.iter().step_by(2).copied().collect::<Vec<i16>>()
+        };
+        let peak = |l: &[i16]| l.iter().map(|&s| (s as i32).abs()).max().unwrap();
+        let left = tone(0xF1, 0);
+        assert!(peak(&left) > 1000, "channel 2 sounds");
+        // one second: rising zero crossings = Hz
+        let hz = left.windows(2).filter(|w| w[0] < 0 && w[1] >= 0).count();
+        let want = 0x269 as f64 * 8.0 * (MASTER as f64 / 144.0) / (1 << 20) as f64;
+        assert!((hz as f64 - want).abs() < 3.0, "{hz} Hz, want {want:.1}");
+        assert!(peak(&tone(0xF5, 2)) > 1000, "channel 6 (port 6/7 offset 1) sounds");
+        assert_eq!(peak(&tone(0xF0, 0)), 0, "code 0 keys no YM2610 channel");
     }
 
     #[test]

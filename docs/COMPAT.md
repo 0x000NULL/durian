@@ -74,7 +74,12 @@ fetches it.
 
 ## YM2610 (choices the documents leave open)
 
-- **FM is silent** until Plum's OPN core is copied in (M4). The registers are stored.
+- **FM** is Plum's OPN core (CLEAN-ROOM), one sample per 55.5 kHz tick. The YM2610 has four
+  channels, 2, 3, 5 and 6, which are the core's 1, 2, 4 and 5. Key-on codes 0 and 4 (channels 1
+  and 4) key nothing. Register 27h bits 6-7 set channel 3's special mode; the YM2610 has no CSM.
+  The 9-bit channel outputs are summed by pan and scaled by 8 into the mix (provisional).
+  Plum's known approximations (SSG-EG edge cases, the PM shape, same-sample operator chaining)
+  are M7's.
 - **ADPCM-A** decodes with the Dialogic/OKI algorithm: diff = step/8 + step (bit 2) + step/2
   (bit 1) + step/4 (bit 0), the 12-bit accumulator clamped to -2048..2047, the index
   -1/-1/-1/-1/2/5/7/9, clamped to 0..48. It is decoded on every third 55.5 kHz tick (18.5 kHz).

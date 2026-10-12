@@ -32,7 +32,7 @@ const LEFT: usize = (SCREEN_W - VISIBLE_W) / 2;
 /// durian-core's save-state format. `NeoGeo::save_state` is bincode of the machine with no
 /// version field of its own, so the slot header carries this number: raise it whenever
 /// durian-core's state layout changes, so older slots are listed as an older version, not loaded.
-pub const STATE_VERSION: u32 = 1;
+pub const STATE_VERSION: u32 = 2; // 2: the YM2610 carries the FM core (M4)
 
 /// Durian's slot files: `DURN`, [`STATE_VERSION`], a 256x192 BGR555 picture.
 pub const NEO_SLOTS: SlotFormat =

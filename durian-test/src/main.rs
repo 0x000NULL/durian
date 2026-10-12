@@ -40,6 +40,9 @@ struct Args {
     /// Print the 68000's state at the end.
     #[arg(long)]
     cpu: bool,
+    /// Write the sound of the whole run as a WAV (44.1 kHz, 16-bit stereo).
+    #[arg(long)]
+    wav: Option<PathBuf>,
 }
 
 fn main() -> ExitCode {
@@ -73,7 +76,13 @@ fn run(args: &Args) -> anyhow::Result<bool> {
         anyhow::bail!("--shots needs --png");
     }
     let mut shot_err = None;
+    let mut audio = Vec::new();
     durian_test::run_with_input(&mut ng, &script, args.frames, |f, ng| {
+        if args.wav.is_some() {
+            audio.extend(ng.drain_audio());
+        } else {
+            ng.drain_audio();
+        }
         if args.shots.contains(&f) {
             let png = args.png.as_ref().unwrap();
             let stem = png.file_stem().unwrap_or_default().to_string_lossy();
@@ -86,6 +95,10 @@ fn run(args: &Args) -> anyhow::Result<bool> {
     })?;
     if let Some(e) = shot_err {
         return Err(e);
+    }
+    if let Some(p) = &args.wav {
+        durian_test::write_wav(&audio, p)?;
+        println!("sound: {:.1} s -> {}", audio.len() as f64 / 2.0 / 44_100.0, p.display());
     }
     if let Some(t) = &ng.hle.trace {
         for l in t {
