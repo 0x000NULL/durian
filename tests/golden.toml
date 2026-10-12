@@ -7,7 +7,8 @@
 # `in_repo = true` (Durian's own programs in tests/roms/bin).
 #
 # Reviewed: all M2 shots (2026-10-12, sheet at 3f42873); the M3 mslug-mvs and
-# mslug-aes shots (2026-10-12, sheet at 6dcc642).
+# mslug-aes shots (2026-10-12, sheet at 6dcc642); the M5 checkpoints
+# 2026-10-12, sheet at 4c3a204).
 
 # Durian's own hello (tests/roms/hello): the HLE boot, the fix layer.
 [[program]]
@@ -95,9 +96,9 @@ path = "kof96.zip"
 input = "checkpoint-mvs.toml"
 frames = 3000
 shot = [
-    { frame = 1500, name = "cp-1500", hash = "" },
-    { frame = 2200, name = "cp-2200", hash = "" },
-    { frame = 3000, name = "cp-3000", hash = "" },
+    { frame = 1500, name = "cp-1500", hash = "ebe49cc11298d717" },
+    { frame = 2200, name = "cp-2200", hash = "2facb6701dd477e2" },
+    { frame = 3000, name = "cp-3000", hash = "e510e65f2b3c1545" },
 ]
 
 # member select (MVS) / order select (AES), then the fight
@@ -108,21 +109,22 @@ aes = true
 input = "checkpoint-aes.toml"
 frames = 3000
 shot = [
-    { frame = 1500, name = "cp-1500", hash = "" },
-    { frame = 2200, name = "cp-2200", hash = "" },
-    { frame = 3000, name = "cp-3000", hash = "" },
+    { frame = 1500, name = "cp-1500", hash = "5dc0b24f8ff0f9c3" },
+    { frame = 2200, name = "cp-2200", hash = "57e1727ee87c6d0f" },
+    { frame = 3000, name = "cp-3000", hash = "3e332207cd0cbe31" },
 ]
 
-# Stage 1's title, then the stage
+# Stage 1's title, then the stage. On MVS cp-1500 catches the title mid-type ("THE DE"), the
+# AES run one beat later ("THE DESERT OF GRAND SHELL"): both are the game typing it out
 [[program]]
 name = "blazstar-mvs"
 path = "blazstar.zip"
 input = "checkpoint-mvs.toml"
 frames = 3000
 shot = [
-    { frame = 1500, name = "cp-1500", hash = "" },
-    { frame = 2200, name = "cp-2200", hash = "" },
-    { frame = 3000, name = "cp-3000", hash = "" },
+    { frame = 1500, name = "cp-1500", hash = "e43d01df2d5764b7" },
+    { frame = 2200, name = "cp-2200", hash = "ca2e7a8b354f6fbf" },
+    { frame = 3000, name = "cp-3000", hash = "2ccea2baf6f23ef3" },
 ]
 
 # Stage 1's title, then the stage
@@ -133,9 +135,9 @@ aes = true
 input = "checkpoint-aes.toml"
 frames = 3000
 shot = [
-    { frame = 1500, name = "cp-1500", hash = "" },
-    { frame = 2200, name = "cp-2200", hash = "" },
-    { frame = 3000, name = "cp-3000", hash = "" },
+    { frame = 1500, name = "cp-1500", hash = "63a0e6134a798e41" },
+    { frame = 2200, name = "cp-2200", hash = "8f92ec4e13435c29" },
+    { frame = 3000, name = "cp-3000", hash = "5a5578ea239b234b" },
 ]
 
 # the first stage
@@ -145,9 +147,9 @@ path = "tophuntr.zip"
 input = "checkpoint-mvs.toml"
 frames = 3000
 shot = [
-    { frame = 1500, name = "cp-1500", hash = "" },
-    { frame = 2200, name = "cp-2200", hash = "" },
-    { frame = 3000, name = "cp-3000", hash = "" },
+    { frame = 1500, name = "cp-1500", hash = "d536a51750f45cf0" },
+    { frame = 2200, name = "cp-2200", hash = "1a040515952e5a18" },
+    { frame = 3000, name = "cp-3000", hash = "8d942f505ccdd22d" },
 ]
 
 # the first stage
@@ -158,9 +160,9 @@ aes = true
 input = "checkpoint-aes.toml"
 frames = 3000
 shot = [
-    { frame = 1500, name = "cp-1500", hash = "" },
-    { frame = 2200, name = "cp-2200", hash = "" },
-    { frame = 3000, name = "cp-3000", hash = "" },
+    { frame = 1500, name = "cp-1500", hash = "633a4205e1029b06" },
+    { frame = 2200, name = "cp-2200", hash = "0a494e629e7f1b2a" },
+    { frame = 3000, name = "cp-3000", hash = "34f25828e7389acc" },
 ]
 
 # the first fight (frame 1500 is the intro's red flash)
@@ -170,8 +172,8 @@ path = "samsho2.zip"
 input = "checkpoint-mvs.toml"
 frames = 3000
 shot = [
-    { frame = 2200, name = "cp-2200", hash = "" },
-    { frame = 3000, name = "cp-3000", hash = "" },
+    { frame = 2200, name = "cp-2200", hash = "58849cb83a82f929" },
+    { frame = 3000, name = "cp-3000", hash = "61f4ba442ae26d5d" },
 ]
 
 # the first fight (frame 1500 is the intro's red flash)
@@ -182,8 +184,8 @@ aes = true
 input = "checkpoint-aes.toml"
 frames = 3000
 shot = [
-    { frame = 2200, name = "cp-2200", hash = "" },
-    { frame = 3000, name = "cp-3000", hash = "" },
+    { frame = 2200, name = "cp-2200", hash = "326208b35d851952" },
+    { frame = 3000, name = "cp-3000", hash = "85f56aefa4b3795e" },
 ]
 
 # round 1, then the continue screen after the script loses
@@ -193,8 +195,8 @@ path = "pbobblen.zip"
 input = "checkpoint-mvs.toml"
 frames = 1700
 shot = [
-    { frame = 1400, name = "cp-1400", hash = "" },
-    { frame = 1700, name = "cp-1700", hash = "" },
+    { frame = 1400, name = "cp-1400", hash = "befda27fc797de28" },
+    { frame = 1700, name = "cp-1700", hash = "606d28e3a037a37a" },
 ]
 
 # round 1, then the continue screen after the script loses
@@ -205,6 +207,6 @@ aes = true
 input = "checkpoint-aes.toml"
 frames = 1700
 shot = [
-    { frame = 1400, name = "cp-1400", hash = "" },
-    { frame = 1700, name = "cp-1700", hash = "" },
+    { frame = 1400, name = "cp-1400", hash = "832aba8bfc8a7d1e" },
+    { frame = 1700, name = "cp-1700", hash = "d82dbb40ae37caf5" },
 ]
