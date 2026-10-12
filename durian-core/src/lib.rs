@@ -114,6 +114,32 @@ impl NeoGeo {
         self.board.rtc.set(c);
     }
 
+    /// The game's soft DIPs for the machine's region (`bios::softdip`) and their values: the
+    /// backup RAM's on an MVS (the defaults before the game's first boot), the defaults on an AES.
+    /// `None` when the cart describes none.
+    pub fn soft_dips(&self) -> Option<(bios::softdip::Table, [u8; bios::softdip::VALUES])> {
+        use bios::softdip::{BRAM_OFFSET, VALUES};
+        let t = bios::softdip::table(&self.board.cart, self.settings.country)?;
+        // the backup RAM's values once the game has its block (slot 0 holds its NGH)
+        let ngh = self.board.cart.header().map(|h| h.ngh).unwrap_or(0);
+        let owned = u16::from_be_bytes([self.board.bram[0x124], self.board.bram[0x125]]) == ngh;
+        let v = if self.settings.mvs && owned {
+            t.checked(self.board.bram[BRAM_OFFSET..BRAM_OFFSET + VALUES].try_into().unwrap())
+        } else {
+            t.defaults()
+        };
+        Some((t, v))
+    }
+
+    /// Keeps soft-DIP values in the backup RAM (an MVS; an AES has none). The game reads them at
+    /// the next power-on, as from an MVS's settings menu.
+    pub fn set_soft_dips(&mut self, values: [u8; bios::softdip::VALUES]) {
+        use bios::softdip::{BRAM_OFFSET, VALUES};
+        if self.settings.mvs {
+            self.board.bram[BRAM_OFFSET..BRAM_OFFSET + VALUES].copy_from_slice(&values);
+        }
+    }
+
     /// Sets the held buttons for the next frames (`input` bits).
     pub fn set_input(&mut self, mask: u32) {
         self.board.input = mask;

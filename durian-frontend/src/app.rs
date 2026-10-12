@@ -19,7 +19,7 @@ use crate::rewind::Rewind;
 use crate::saves::SaveManager;
 use crate::screens::game::{GameScreen, Mode, Outcome, View};
 use crate::screens::library::{LibraryOutcome, LibraryScreen};
-use crate::screens::settings::{SettingsCtx, SettingsOutcome, SettingsScreen};
+use crate::screens::settings::{GameDips, SettingsCtx, SettingsOutcome, SettingsScreen};
 use crate::screens::states::{StatesCtx, StatesOutcome, StatesScreen};
 use crate::settings::{AudioMode, PictureSize, ResumeMode, Settings, System};
 use crate::slots::{self, SlotSet};
@@ -488,6 +488,8 @@ pub struct RunOptions {
 pub struct App {
     pub screen: Screen,
     pub session: Option<Session>,
+    /// The running game's soft DIPs while Settings is open (its This game spread).
+    pub game_dips: Option<GameDips>,
     pub keymap: KeyMap,
     pub padmap: PadMap,
     pub hotkeys: HotkeyMap,
@@ -578,6 +580,7 @@ impl App {
             settings,
             settings_path,
             settings_screen: SettingsScreen::new(),
+            game_dips: None,
             audio_devices: AudioOut::list_devices(),
             settings_dirty: false,
             ff_limit,
@@ -841,7 +844,24 @@ impl App {
         self.settings_screen.reset();
         let dir = self.session.as_ref().and_then(|s| s.rom.parent().map(|p| p.to_path_buf()));
         self.settings_screen.set_game_dir(dir);
+        self.game_dips = self.session.as_ref().and_then(|s| {
+            let ng = &s.console.ng;
+            let (table, values) = ng.soft_dips()?;
+            Some(GameDips { title: table.game.clone(), mvs: ng.settings.mvs, table, values })
+        });
         self.screen = Screen::Settings { back };
+    }
+
+    /// Settings › This game: edited soft DIPs into the running game's backup RAM (an MVS), read
+    /// at its next power-on, as an MVS settings menu does.
+    fn apply_game_dips(&mut self) {
+        if let (Some(g), Some(s)) = (self.game_dips.as_ref(), self.session.as_mut())
+            && s.console.ng.soft_dips().is_some_and(|(_, v)| v != g.values)
+        {
+            s.console.ng.set_soft_dips(g.values);
+            let reset = self.hotkeys.key_for(Hotkey::Reset).map(|k| format!("{k:?}")).unwrap_or_else(|| "Reset".into());
+            s.show_toast(format!("Game settings from the next power-on ({reset})"));
+        }
     }
 
     fn update_settings(&mut self, input: &UiInput, back: Back) {
@@ -852,6 +872,7 @@ impl App {
                 padmap: &mut self.padmap,
                 hotkeys: &mut self.hotkeys,
                 audio_devices: &self.audio_devices,
+                game: self.game_dips.as_mut(),
                 rebinding: false,
             };
             self.settings_screen.update(input, &mut ctx)
@@ -859,6 +880,7 @@ impl App {
         match outcome {
             SettingsOutcome::None => {}
             SettingsOutcome::Changed => {
+                self.apply_game_dips();
                 self.settings.from_keymap(&self.keymap);
                 self.settings.from_padmap(&self.padmap);
                 self.settings.from_hotkeys(&self.hotkeys);
@@ -1295,6 +1317,7 @@ impl App {
                     padmap: &mut self.padmap,
                     hotkeys: &mut self.hotkeys,
                     audio_devices: &self.audio_devices,
+                    game: self.game_dips.as_mut(),
                     rebinding: false,
                 };
                 self.settings_screen.render(&mut self.canvas, &ctx);
@@ -1646,6 +1669,32 @@ mod tests {
         app.handle_outcome(Outcome::Pause, Instant::now());
         app.update_game(&held, false, false).unwrap();
         assert_eq!(app.session.as_ref().unwrap().console.ng.board.input, 0, "paused: released");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Settings › This game: an edit lands in the running game's backup RAM, is announced, and
+    /// the next power-on reads it (tests/roms/dips logs its BIOS_GAME_DIP).
+    #[test]
+    fn a_soft_dip_edit_reaches_the_next_power_on() {
+        let dir = temp_dir("app-dips");
+        let rom = dir.join("dips.neo");
+        std::fs::copy(durian_test::workspace().join("tests/roms/bin/dips.neo"), &rom).unwrap();
+        let rom_s = rom.to_string_lossy().into_owned();
+        let mut app = App::with_settings(&cli(&[&rom_s, "--no-audio", "--no-resume"]), Settings::default(), None).unwrap();
+        for _ in 0..10 {
+            app.session.as_mut().unwrap().console.run_frame();
+        }
+        app.open_settings(Back::Game);
+        app.game_dips.as_mut().unwrap().values[9] = 2; // DIFFICULTY: HARD
+        app.apply_game_dips();
+        let s = app.session.as_mut().unwrap();
+        assert!(s.toast.as_ref().unwrap().0.starts_with("Game settings from the next power-on"), "{:?}", s.toast);
+        s.reset();
+        for _ in 0..30 {
+            s.console.run_frame();
+        }
+        let log = s.console.ng.guest_log().unwrap();
+        assert!(log.contains("dips: 0130FFFF03FF02000002000000000000"), "{log}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

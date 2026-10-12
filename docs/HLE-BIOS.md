@@ -116,4 +116,5 @@ BIOS_STATCHANGE and starts itself.
 ## Settings (frontend)
 
 MVS or AES; region (Japan, USA, Europe); free play; coins per credit; demo sound; the soft
-DIPs. MVS backup RAM (64 KiB) and the memory card (2 KiB) are saved per game.
+DIPs (Settings › This game, M5; COMPAT "Soft DIPs"). MVS backup RAM (64 KiB) and the memory card
+(2 KiB) are saved per game.

@@ -1,6 +1,8 @@
 //! Screen 04, Settings: an open instruction manual, two paper pages per spread
 //! (Strawberry's `docs/gui/SCREENS.md`, mockup `04-settings.png`).
 //!
+//! Spread 3, This game, holds the running game's soft DIPs ([`GameDips`]).
+//!
 //! Spread 0 holds Controls (left: the Neo Geo pad, `assets/drawings/controller-controls.svg`,
 //! with a keycap per button for the keyboard and one for the gamepad layout every pad shares) and
 //! Screen & sound (right: picture size, Integer / Fill, volume; the picture is always 4:3),
@@ -37,6 +39,8 @@ pub struct SettingsCtx<'a> {
     pub hotkeys: &'a mut HotkeyMap,
     /// Output device names for the System spread (the app lists them with cpal).
     pub audio_devices: &'a [String],
+    /// The running game's soft DIPs (the This game spread); `None` without a game.
+    pub game: Option<&'a mut GameDips>,
     /// Out: true while the screen waits for a key (rebinding) or a typed path, so the app does
     /// not treat key presses as hotkeys.
     pub rebinding: bool,
@@ -52,8 +56,26 @@ pub enum SettingsOutcome {
     OpenFolder(PathBuf),
 }
 
-const SPREADS: usize = 3;
-const TABS: [&str; SPREADS] = ["Controls · Screen & sound", "System", "Saves"];
+const SPREADS: usize = 4;
+const TABS: [&str; SPREADS] = ["Controls · Screen & sound", "System", "Saves", "This game"];
+
+/// The running game's soft DIPs: what the cart describes for the region and the values (an MVS
+/// keeps them in the game's backup RAM and the game reads them at the next power-on; an AES
+/// always plays the defaults, so they show but do not change).
+#[derive(Clone, Debug)]
+pub struct GameDips {
+    pub title: String,
+    pub mvs: bool,
+    pub table: durian_core::bios::softdip::Table,
+    pub values: [u8; durian_core::bios::softdip::VALUES],
+}
+
+impl GameDips {
+    /// The settings that take a value (page breaks left out).
+    fn editable(&self) -> Vec<&durian_core::bios::softdip::Setting> {
+        self.table.settings.iter().filter(|s| s.kind != durian_core::bios::softdip::Kind::NextPage).collect()
+    }
+}
 /// How long a swapped keycap flashes.
 const FLASH: Duration = Duration::from_millis(250);
 
@@ -88,6 +110,9 @@ enum Item {
     Resume,
     System,
     Region,
+    /// Soft DIP `n` of the running game ([`GameDips::editable`]).
+    Dip(usize),
+    DipDefaults,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -241,6 +266,14 @@ fn option_labels(item: Item, ctx: &SettingsCtx) -> Vec<String> {
         Item::Resume => s(&["Ask", "Always", "Off"]),
         Item::System => s(&["MVS (arcade)", "AES (home)"]),
         Item::Region => s(&["Japan", "USA", "Europe"]),
+        Item::Dip(n) => {
+            let Some(g) = ctx.game.as_deref() else { return Vec::new() };
+            let Some(d) = g.editable().get(n).copied() else { return Vec::new() };
+            match &d.kind {
+                durian_core::bios::softdip::Kind::Choice(c) => c.clone(),
+                _ => vec![d.label(d.get(&g.values))],
+            }
+        }
         Item::Device => {
             let mut v = vec!["Default".to_string()];
             v.extend(ctx.audio_devices.iter().cloned());
@@ -272,6 +305,14 @@ fn option_selected(item: Item, ctx: &SettingsCtx) -> Option<usize> {
         Item::Resume => Some(st.resume as usize),
         Item::System => Some(st.system as usize),
         Item::Region => Some(st.region as usize),
+        Item::Dip(n) => {
+            let g = ctx.game.as_deref()?;
+            let d = *g.editable().get(n)?;
+            match d.kind {
+                durian_core::bios::softdip::Kind::Choice(_) => Some(d.get(&g.values) as usize),
+                _ => Some(0),
+            }
+        }
         Item::Autosave => match st.autosave_frames {
             60 => Some(0),
             300 => Some(1),
@@ -313,7 +354,7 @@ impl SettingsScreen {
         self.game_dir = dir;
     }
 
-    /// Current spread (0 = Controls and Screen & sound, 1 = System, 2 = Saves).
+    /// Current spread (0 = Controls and Screen & sound, 1 = System, 2 = Saves, 3 = This game).
     #[cfg_attr(not(test), allow(dead_code))]
     pub fn spread(&self) -> usize {
         self.spread
@@ -355,7 +396,17 @@ impl SettingsScreen {
                 ]);
                 v
             }
-            _ => vec![Item::Autosave, Item::OpenFolder, Item::Rewind, Item::Resume],
+            2 => vec![Item::Autosave, Item::OpenFolder, Item::Rewind, Item::Resume],
+            _ => match ctx.game.as_deref() {
+                Some(g) if !g.editable().is_empty() => {
+                    let mut v: Vec<Item> = (0..g.editable().len()).map(Item::Dip).collect();
+                    if g.mvs {
+                        v.push(Item::DipDefaults);
+                    }
+                    v
+                }
+                _ => Vec::new(),
+            },
         }
     }
 
@@ -373,7 +424,7 @@ impl SettingsScreen {
         }
     }
 
-    /// Open on spread `n` (0 Controls, 1 System, 2 Saves).
+    /// Open on spread `n` (0 Controls, 1 System, 2 Saves, 3 This game).
     pub fn show_spread(&mut self, n: usize) {
         self.set_spread(n);
     }
@@ -454,6 +505,12 @@ impl SettingsScreen {
 
     /// Select option `i` of an option row. Returns whether the setting changed.
     fn set_option(&mut self, item: Item, i: usize, ctx: &mut SettingsCtx) -> bool {
+        if let Item::Dip(n) = item {
+            return set_dip(n, ctx, |d, _| match d.kind {
+                durian_core::bios::softdip::Kind::Choice(_) => i as u16,
+                _ => u16::MAX,
+            });
+        }
         let before = ctx.settings.clone();
         let st = &mut *ctx.settings;
         match item {
@@ -552,6 +609,12 @@ impl SettingsScreen {
     /// Do what Confirm (or a click) does on `item`.
     fn activate(&mut self, item: Item, ctx: &mut SettingsCtx) -> SettingsOutcome {
         match item {
+            Item::Dip(n) => changed(set_dip(n, ctx, |d, v| d.step(v, false))),
+            Item::DipDefaults => {
+                let Some(g) = ctx.game.as_deref_mut() else { return SettingsOutcome::None };
+                let d = g.table.defaults();
+                changed(g.mvs && std::mem::replace(&mut g.values, d) != d)
+            }
             Item::Key(t) => {
                 self.waiting = Some(t);
                 SettingsOutcome::None
@@ -670,6 +733,7 @@ impl SettingsScreen {
                     let dir = if *a == Action::Left { -1 } else { 1 };
                     match item {
                         Some(Item::Volume) => did_change |= self.set_volume(ctx.settings.volume as i32 + dir, ctx),
+                        Some(Item::Dip(n)) => did_change |= set_dip(n, ctx, |d, v| d.step(v, dir < 0)),
                         Some(it) if !option_labels(it, ctx).is_empty() => did_change |= self.step_option(it, dir, false, ctx),
                         _ => {}
                     }
@@ -720,6 +784,22 @@ impl SettingsScreen {
             },
         }
     }
+}
+
+/// Sets soft DIP `n` to `f(setting, current)` (`u16::MAX` leaves it). Only an MVS keeps them.
+fn set_dip(n: usize, ctx: &mut SettingsCtx, f: impl Fn(&durian_core::bios::softdip::Setting, u16) -> u16) -> bool {
+    let Some(g) = ctx.game.as_deref_mut() else { return false };
+    if !g.mvs {
+        return false;
+    }
+    let Some(d) = g.editable().get(n).map(|d| (*d).clone()) else { return false };
+    let cur = d.get(&g.values);
+    let v = f(&d, cur);
+    if v == u16::MAX || v == cur || !d.valid(v) {
+        return false;
+    }
+    d.put(&mut g.values, v);
+    true
 }
 
 fn changed(b: bool) -> SettingsOutcome {
@@ -841,8 +921,10 @@ impl SettingsScreen {
                 (0, _) => self.page_screen_sound(cv, ctx, r),
                 (1, 0) => self.page_library(cv, ctx, r),
                 (1, _) => self.page_sound_timing(cv, ctx, r),
-                (_, 0) => self.page_saves(cv, ctx, r),
-                _ => self.page_autosave(cv, ctx, r),
+                (2, 0) => self.page_saves(cv, ctx, r),
+                (2, _) => self.page_autosave(cv, ctx, r),
+                (_, 0) => self.page_game(cv, ctx, r),
+                _ => self.page_game_notes(cv, ctx, r),
             };
             cv.set_clip(None);
             self.content_h[p] = end + self.scroll[p] - r.y;
@@ -1380,6 +1462,68 @@ impl SettingsScreen {
 
     // --- spread 2 ------------------------------------------------------------------------------
 
+    // --- spread 3 ------------------------------------------------------------------------------
+
+    fn page_game(&mut self, cv: &mut Canvas, ctx: &SettingsCtx, r: R) -> f32 {
+        let (x, w) = Self::column(r, 0);
+        let mut y = r.y + 24.0 - self.scroll[0];
+        y += page_title(cv, x, y, "This game") - 4.0;
+        let Some(g) = ctx.game.as_deref() else {
+            let (_, y1) = self.item_begin(
+                cv,
+                x,
+                y,
+                w,
+                1,
+                "No game running",
+                "A game's settings (its soft DIPs) belong to it: open Settings from a game to change them.",
+            );
+            return y1 + 12.0;
+        };
+        let dips: Vec<(String, bool)> =
+            g.editable().iter().map(|d| (d.name.clone(), matches!(d.kind, durian_core::bios::softdip::Kind::Choice(_)))).collect();
+        if dips.is_empty() {
+            let (_, y1) = self.item_begin(cv, x, y, w, 1, &g.title, "This game has no settings of its own.");
+            return y1 + 12.0;
+        }
+        for (n, (name, choice)) in dips.iter().enumerate() {
+            let desc = if *choice || !g.mvs { "" } else { "Left and right change it." };
+            y = self.option_item(cv, ctx, Item::Dip(n), n + 1, name, desc, r, y, 0);
+        }
+        y + 12.0
+    }
+
+    fn page_game_notes(&mut self, cv: &mut Canvas, ctx: &SettingsCtx, r: R) -> f32 {
+        let pal = &PAPER;
+        let (x, w) = Self::column(r, 1);
+        let mut y = r.y + 24.0 - self.scroll[1];
+        y += page_title(cv, x, y, "How they apply") - 4.0;
+        let Some(g) = ctx.game.as_deref() else { return y };
+        let (title, desc) = if g.mvs {
+            (
+                "MVS",
+                "The settings menu of an arcade board: the game keeps them in its backup RAM (its save file) and reads them at the next power-on.",
+            )
+        } else {
+            ("AES", "A home console has no settings menu: the game plays its defaults. Switch Settings › System to MVS to change them.")
+        };
+        let (_, y1) = self.item_begin(cv, x, y, w, 1, title, desc);
+        y = y1 + 8.0;
+        if g.mvs {
+            let (top, y2) = self.item_begin(cv, x, y, w, 2, "Defaults", "Every setting back to what the game ships with.");
+            let bw = widgets::button_width(cv, "Back to the defaults", None).max(160.0);
+            widgets::button_secondary(cv, x + 34.0, y2 + 2.0, bw, "Back to the defaults", pal);
+            self.hits.push(Hit {
+                r: R { x: x + 34.0, y: y2 + 2.0, w: bw, h: c::BUTTON_H },
+                item: Item::DipDefaults,
+                kind: HitKind::Activate,
+                page: 1,
+            });
+            y = self.item_end(cv, Item::DipDefaults, x, w, top, y2 + c::BUTTON_H + 14.0, 1);
+        }
+        y + 12.0
+    }
+
     fn page_saves(&mut self, cv: &mut Canvas, ctx: &SettingsCtx, r: R) -> f32 {
         let pal = &PAPER;
         let (x, w) = Self::column(r, 0);
@@ -1460,6 +1604,7 @@ mod tests {
         pm: PadMap,
         hk: HotkeyMap,
         devices: Vec<String>,
+        game: Option<GameDips>,
     }
 
     impl Fix {
@@ -1470,6 +1615,7 @@ mod tests {
                 pm: crate::input::default_padmap(),
                 hk: HotkeyMap::default(),
                 devices: vec!["Speakers".into(), "Headphones".into()],
+                game: None,
             }
         }
         fn ctx(&mut self) -> SettingsCtx<'_> {
@@ -1479,6 +1625,7 @@ mod tests {
                 padmap: &mut self.pm,
                 hotkeys: &mut self.hk,
                 audio_devices: &self.devices,
+                game: self.game.as_mut(),
                 rebinding: false,
             }
         }
@@ -1540,11 +1687,14 @@ mod tests {
         assert_eq!(&scr.items(&ctx)[..3], &[Item::AddFolder, Item::System, Item::Region], "the Machine section follows the folders");
         scr.update(&act(Action::NextPage), &mut ctx);
         assert_eq!(scr.spread(), 2);
-        scr.update(&act(Action::NextPage), &mut ctx);
-        assert_eq!(scr.spread(), 2, "the last spread stays");
         assert_eq!(scr.items(&ctx), vec![Item::Autosave, Item::OpenFolder, Item::Rewind, Item::Resume]);
-        scr.update(&act(Action::PrevPage), &mut ctx);
-        scr.update(&act(Action::PrevPage), &mut ctx);
+        scr.update(&act(Action::NextPage), &mut ctx);
+        scr.update(&act(Action::NextPage), &mut ctx);
+        assert_eq!(scr.spread(), 3, "the last spread stays");
+        assert!(scr.items(&ctx).is_empty(), "This game, without a game");
+        for _ in 0..3 {
+            scr.update(&act(Action::PrevPage), &mut ctx);
+        }
         assert_eq!(scr.spread(), 0);
         assert_eq!(scr.current_item(&ctx), Some(Item::Fit), "each spread keeps its focus");
         assert_eq!(scr.update(&act(Action::Back), &mut ctx), SettingsOutcome::Back);
@@ -1804,6 +1954,61 @@ mod tests {
         ("04-settings-960-system", 960, 640, 1, false),
         ("04-settings-rebind", 1280, 800, 0, true),
     ];
+
+    /// The dips test program's soft DIPs (tests/roms/dips), on an MVS or an AES.
+    fn dips_game(mvs: bool) -> GameDips {
+        let path = durian_test::workspace().join("tests/roms/bin/dips.neo");
+        let ng = durian_core::NeoGeo::with_settings(durian_test::open_cart(&path).unwrap(), durian_core::Settings { mvs, country: 1 });
+        let (table, values) = ng.soft_dips().unwrap();
+        GameDips { title: table.game.clone(), mvs, table, values }
+    }
+
+    #[test]
+    fn the_this_game_spread_edits_soft_dips() {
+        let mut fx = Fix::new();
+        let mut scr = SettingsScreen::new();
+        scr.show_spread(3);
+        assert!(scr.items(&fx.ctx()).is_empty(), "no game: nothing to focus");
+        fx.game = Some(dips_game(true));
+        // TIMER, COUNTER, LIVES, HOW TO PLAY, DIFFICULTY (the page break is left out), Defaults
+        assert_eq!(scr.items(&fx.ctx()), [Item::Dip(0), Item::Dip(1), Item::Dip(2), Item::Dip(3), Item::Dip(4), Item::DipDefaults]);
+        assert_eq!(option_labels(Item::Dip(0), &fx.ctx()), ["1:30"]);
+        assert_eq!(option_labels(Item::Dip(2), &fx.ctx()), ["1", "2", "3", "4"]);
+        // LIVES: Right from "3" to "4", then it wraps to "1"
+        scr.update(&act(Action::Down), &mut fx.ctx());
+        scr.update(&act(Action::Down), &mut fx.ctx());
+        assert_eq!(scr.update(&act(Action::Right), &mut fx.ctx()), SettingsOutcome::Changed);
+        assert_eq!(fx.game.as_ref().unwrap().values[6], 3);
+        scr.update(&act(Action::Right), &mut fx.ctx());
+        assert_eq!(fx.game.as_ref().unwrap().values[6], 0);
+        // TIMER steps by 15 s
+        scr.focus[3] = 0;
+        scr.update(&act(Action::Right), &mut fx.ctx());
+        assert_eq!(&fx.game.as_ref().unwrap().values[..2], &[0x01, 0x45]);
+        // the defaults come back
+        scr.focus[3] = 5;
+        assert_eq!(scr.update(&act(Action::Confirm), &mut fx.ctx()), SettingsOutcome::Changed);
+        assert_eq!(fx.game.as_ref().unwrap().values, fx.game.as_ref().unwrap().table.defaults());
+        // an AES shows them but has no settings menu
+        fx.game = Some(dips_game(false));
+        scr.focus[3] = 2;
+        assert_eq!(scr.update(&act(Action::Right), &mut fx.ctx()), SettingsOutcome::None);
+        assert!(!scr.items(&fx.ctx()).contains(&Item::DipDefaults));
+    }
+
+    #[test]
+    fn the_this_game_spread_renders() {
+        for (name, game) in [("04-settings-game", Some(true)), ("04-settings-game-aes", Some(false)), ("04-settings-game-none", None)] {
+            let mut fx = Fix::new();
+            fx.game = game.map(dips_game);
+            let mut scr = SettingsScreen::new();
+            let mut cv = Canvas::new(1280, 800, Fonts::new());
+            scr.show_spread(3);
+            scr.render(&mut cv, &fx.ctx());
+            scr.render(&mut cv, &fx.ctx());
+            crate::render_tests::save_and_check(name, &cv);
+        }
+    }
 
     #[test]
     fn settings_renders() {

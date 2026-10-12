@@ -61,7 +61,9 @@ security_code:
         .long   0x588851CF,0xFFD83607
         .word   0x4E75
 
-        /* Soft DIPs layout: a 16-character name, no special settings, no options. */
+        /* Soft DIPs layout: a 16-character name, no special settings, no options. Weak: a program
+           with settings of its own defines `softdips` (tests/roms/dips). */
+        .weak   softdips
 softdips:
         .ascii  "DURIAN TEST     "
         .byte   0xFF,0xFF,0xFF,0xFF,0xFF,0xFF

@@ -17,6 +17,7 @@ the log block at $10E000 ("DLOG", a u16 big-endian length, text) and to the fix 
 | lspc | the VRAM ports and modulo, the raster counter, VBlank's line, auto-animation, the timer IRQ (every 16 lines, repeating). Its screen: flips, a sticky chain with a half-width link, horizontal shrink 0-F, vertical shrink $FF-$1F, the 4- and 8-tile auto-animation, dark-bit swatches. Tiles from `scripts/make-lspc-tiles.py` | **passes** (M2): 6/6 (`own_roms.rs`); screen pinned in `tests/golden.toml` |
 | card | the memory card through the system ROM: CARD search (1), load (2) of its own save (NGH 0997, sub 0, a "DURIANCD" magic and a boot count), save (3), and CARD_ERROR formatting a blank card | **passes** (M3): boot counts 0, 1, 2 across reboots from the save file, on AES and MVS (`states.rs`, `a_memory_card_save_survives_a_reboot`) |
 | rtc | the MVS calendar: READ_CALENDAR reads the test date and counts seconds, SETUP_CALENDAR sets it across a year end; the raw uPD4990A lines (REG_RTCCTRL, REG_STATUS_A bits 6-7) read the time, set it and show the time pulse | **passes** (M5): 6/6 on MVS (`own_roms.rs`) |
+| dips | soft DIPs: its header describes a time, a count, choices and a page break; it logs BIOS_GAME_DIP. MVS: the defaults, then values edited in the backup RAM after a reboot, an out-of-range value as its default; AES: the defaults | **passes** (M5): `own_roms.rs` `dips_get_their_soft_dips`; the frontend's `a_soft_dip_edit_reaches_the_next_power_on` |
 
 ## CPU suites
 
@@ -189,3 +190,17 @@ fetches it.
 - **The time pulse** is 64 Hz at power-on (commands 4-7: 64/256/2048/4096 Hz; 8-B: every 1, 10,
   30 or 60 s, a 50% square). Test mode (F) is ignored. **An AES has no RTC:** REG_STATUS_A bits
   6-7 read 0.
+
+## Soft DIPs (`bios/softdip.rs`)
+
+- **Stored per game in backup RAM.** On an MVS they sit at $D00220 (the wiki's "Games soft DIPs
+  settings", 16 bytes a slot; Durian's game is slot 0). The game's first boot (USER command 0)
+  writes the defaults. Each boot copies them to BIOS_GAME_DIP. **An AES always plays the
+  defaults** (the wiki).
+- **Out-of-range values read as the default.** The wiki asks whether the system ROM checks the
+  bounds; Durian does, so a corrupt save file cannot hand a game a value it does not offer.
+- **Page breaks.** A simple entry of zero choices with a used entry after it is a page break
+  (one string, no value). Trailing zero entries are unused.
+- **The settings menu** is the frontend's Settings › This game. Edits apply from the next
+  power-on, as after an MVS settings menu. Times step by 15 s up to 29:59; counts run 1-99, and
+  0 ("WITHOUT") to 100 ("INFINITE").

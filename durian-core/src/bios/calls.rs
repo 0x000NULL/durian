@@ -1,7 +1,7 @@
 //! The HLE BIOS calls that are plain work on the machine (no control flow): docs/HLE-BIOS.md
 //! "The calls", from the wiki's pages for each.
 
-use super::ram;
+use super::{ram, softdip};
 use crate::board::Board;
 use crate::rtc::Calendar;
 
@@ -82,24 +82,20 @@ pub fn init_backup_ram(b: &mut Board) -> bool {
     }
 }
 
-/// BIOS_GAME_DIP from the header's soft-DIP table for the region (wiki "Software DIPs"): the
-/// two time settings (words), the two count settings, then the ten simple settings' defaults.
-pub fn load_soft_dips(b: &mut Board, country: u8) {
-    let Some(h) = b.cart.header() else { return };
-    let ptr = match country {
-        0 => h.dips_jp,
-        1 => h.dips_us,
-        _ => h.dips_eu,
+/// BIOS_GAME_DIP (`softdip.rs`): on an MVS the game's values from the backup RAM (the defaults
+/// when `new_block`, the game's first boot); on an AES the header's defaults for the region.
+pub fn load_soft_dips(b: &mut Board, country: u8, new_block: bool) {
+    let dip = match softdip::table(&b.cart, country) {
+        None => [0u8; softdip::VALUES],
+        Some(t) if b.mvs => {
+            let at = softdip::BRAM_OFFSET;
+            if new_block {
+                b.bram[at..at + softdip::VALUES].copy_from_slice(&t.defaults());
+            }
+            t.checked(b.bram[at..at + softdip::VALUES].try_into().unwrap())
+        }
+        Some(t) => t.defaults(),
     };
-    let mut dip = [0u8; 16];
-    if ptr != 0 && (ptr as usize) + 32 <= b.cart.p.len() {
-        for (i, d) in dip.iter_mut().enumerate().take(6) {
-            *d = b.read8(ptr + 16 + i as u32);
-        }
-        for i in 0..10 {
-            dip[6 + i] = b.read8(ptr + 22 + i as u32) >> 4;
-        }
-    }
     for (i, &d) in dip.iter().enumerate() {
         b.write8(ram::GAME_DIP + i as u32, d);
     }
@@ -485,7 +481,7 @@ mod tests {
     #[test]
     fn soft_dip_defaults() {
         let mut b = board(true);
-        load_soft_dips(&mut b, 1);
+        load_soft_dips(&mut b, 1, true);
         let d: Vec<u8> = (0..16).map(|i| b.read8(ram::GAME_DIP + i)).collect();
         assert_eq!(&d[..8], &[0x42, 0x20, 0xFF, 0xFF, 0x05, 0xFF, 2, 0]);
     }

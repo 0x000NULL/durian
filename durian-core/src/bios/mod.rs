@@ -5,6 +5,7 @@
 
 pub mod calls;
 pub mod card;
+pub mod softdip;
 
 use crate::board::Board;
 use crate::cpu::m68k::M68k;
@@ -317,7 +318,7 @@ impl Hle {
         calls::init_hardware(b);
         calls::init_bios_ram(b, self.country);
         let need_init = calls::init_backup_ram(b);
-        calls::load_soft_dips(b, self.country);
+        calls::load_soft_dips(b, self.country, need_init);
         calls::controller_setup(b);
         // the cart takes over: its vectors, its fix ROM (its M1 has run from power-on)
         b.bios_vectors = false;

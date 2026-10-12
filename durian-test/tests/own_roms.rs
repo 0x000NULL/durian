@@ -104,3 +104,54 @@ fn rtc_passes_its_checks() {
     assert!(log.contains("rtc: 6/6 passed"), "{log}");
     assert_eq!(ng.watchdog_resets, 0);
 }
+
+/// dips (tests/roms/dips): the soft DIPs its header describes, as the system ROM gives them. On
+/// an MVS the defaults on the first boot, then values changed in the backup RAM (a settings
+/// menu's edit) after a reboot from the save file; an out-of-range value reads as its default;
+/// an AES always plays the defaults.
+#[test]
+fn dips_get_their_soft_dips() {
+    use durian_core::bios::softdip::Kind;
+    use durian_core::{NeoGeo, Settings};
+    let path = durian_test::workspace().join("tests/roms/bin/dips.neo");
+    let boot = |mvs: bool, nvram: Option<&[u8]>| {
+        let mut ng = NeoGeo::with_settings(durian_test::open_cart(&path).unwrap(), Settings { mvs, country: 1 });
+        if let Some(n) = nvram {
+            ng.load_nvram(n);
+            ng.reset();
+        }
+        for _ in 0..30 {
+            ng.run_frame();
+        }
+        let log = ng.guest_log().expect("dips wrote its log");
+        let line = log.lines().find(|l| l.starts_with("dips: ") && !l.contains("passed")).unwrap().to_string();
+        (ng, line)
+    };
+    let (mut first, line) = boot(true, None);
+    assert_eq!(line, "dips: 0130FFFF03FF02000001000000000000", "the defaults");
+    let (table, values) = first.soft_dips().unwrap();
+    let names: Vec<&str> = table.settings.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(names, ["TIMER", "COUNTER", "LIVES", "HOW TO PLAY", "NEXT PAGE", "DIFFICULTY"]);
+    assert_eq!(table.settings[4].kind, Kind::NextPage);
+    assert_eq!(table.settings[5].kind, Kind::Choice(vec!["EASY".into(), "NORMAL".into(), "HARD".into()]));
+
+    // a settings edit: TIMER 2:45, LIVES "1", DIFFICULTY HARD
+    let mut v = values;
+    table.settings[0].put(&mut v, 0x0245);
+    table.settings[2].put(&mut v, 0);
+    table.settings[5].put(&mut v, 2);
+    first.set_soft_dips(v);
+    let (second, line) = boot(true, Some(&first.nvram()));
+    assert_eq!(line, "dips: 0245FFFF03FF00000002000000000000", "the edited values after a reboot");
+
+    // LIVES out of range in the backup RAM: its default
+    let mut nvram = second.nvram();
+    let at = durian_core::board::CARD_SIZE + durian_core::bios::softdip::BRAM_OFFSET + 6;
+    nvram[at] = 9;
+    let (_, line) = boot(true, Some(&nvram));
+    assert_eq!(line, "dips: 0245FFFF03FF02000002000000000000", "an out-of-range value reads as the default");
+
+    // an AES has no settings menu
+    let (_, line) = boot(false, Some(&second.nvram()));
+    assert_eq!(line, "dips: 0130FFFF03FF02000001000000000000", "the defaults on an AES");
+}
