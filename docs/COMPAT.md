@@ -112,7 +112,8 @@ runs. Each of those has its own test program or unit test (`tests/roms/howto`, `
   interpolation between the last two samples, and volume $1B is linear (/256).
 - **Levels.** ADPCM-A attenuation is 0.75 dB steps (total level + channel level). The SSG uses
   32 levels 1.5 dB apart; a fixed volume v plays as envelope step 2v + 1.
-- **The mix (`ym2610.rs` `mix`), provisional until the M4 listening pass.** Every source
+- **The mix (`ym2610.rs` `mix`): the v1.0 weights.** The M4 listening pass (2026-10-12) on
+  FLACs of Metal Slug, KOF '96 v2 and Blazing Star: "All of the audio files sounded good". Every source
   gets the same full scale per channel, +-8192:
   - ADPCM-A's channels and ADPCM-B come out of `adpcm.rs` at +-32768, so they get 1/4;
   - the FM's channels are 9-bit (+-256), so they get x32;
