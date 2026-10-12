@@ -1,0 +1,86 @@
+//! `durian-test`: open a cart headless, print what loaded, run, hash or dump the picture.
+//! Exit status: 0 pass, 1 a check failed (`--expect`), 2 error (bad cart, I/O).
+
+use clap::Parser;
+use std::path::PathBuf;
+use std::process::ExitCode;
+
+#[derive(Parser)]
+#[command(about = "Durian's headless test harness")]
+struct Args {
+    /// A cart: .neo, a MAME-style zip set, or a folder of chip files.
+    cart: PathBuf,
+    /// Print the boot line and exit.
+    #[arg(long)]
+    boot: bool,
+    /// Frames to run.
+    #[arg(long, default_value_t = 60)]
+    frames: u32,
+    /// Write the final picture as a PNG.
+    #[arg(long)]
+    png: Option<PathBuf>,
+    /// Input script (TOML, see `durian_test::InputScript`).
+    #[arg(long)]
+    input: Option<PathBuf>,
+    /// Also write `<png stem>-<frame>.png` at these frames (needs --png).
+    #[arg(long, value_delimiter = ',')]
+    shots: Vec<u32>,
+    /// Expected frame hash (16 hex digits); a mismatch exits 1.
+    #[arg(long)]
+    expect: Option<String>,
+}
+
+fn main() -> ExitCode {
+    let args = Args::parse();
+    match run(&args) {
+        Ok(true) => ExitCode::SUCCESS,
+        Ok(false) => ExitCode::from(1),
+        Err(e) => {
+            eprintln!("durian-test: {e:#}");
+            ExitCode::from(2)
+        }
+    }
+}
+
+fn run(args: &Args) -> anyhow::Result<bool> {
+    let mut ng = durian_test::open(&args.cart)?;
+    println!("{}", durian_test::boot_line(&ng));
+    if args.boot {
+        return Ok(true);
+    }
+    let script = match &args.input {
+        Some(p) => durian_test::InputScript::load(p)?,
+        None => Default::default(),
+    };
+    if !args.shots.is_empty() && args.png.is_none() {
+        anyhow::bail!("--shots needs --png");
+    }
+    let mut shot_err = None;
+    durian_test::run_with_input(&mut ng, &script, args.frames, |f, ng| {
+        if args.shots.contains(&f) {
+            let png = args.png.as_ref().unwrap();
+            let stem = png.file_stem().unwrap_or_default().to_string_lossy();
+            let out = png.with_file_name(format!("{stem}-{f}.png"));
+            match durian_test::write_png(ng, &out) {
+                Ok(()) => println!("frame {f}: {:016x} -> {}", durian_test::frame_hash(ng), out.display()),
+                Err(e) => shot_err = Some(e),
+            }
+        }
+    })?;
+    if let Some(e) = shot_err {
+        return Err(e);
+    }
+    let hash = durian_test::frame_hash(&ng);
+    println!("frame {}: {hash:016x}", args.frames);
+    if let Some(p) = &args.png {
+        durian_test::write_png(&ng, p)?;
+    }
+    if let Some(want) = &args.expect {
+        let want = u64::from_str_radix(want.trim_start_matches("0x"), 16)?;
+        if want != hash {
+            eprintln!("hash mismatch: want {want:016x}, got {hash:016x}");
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}

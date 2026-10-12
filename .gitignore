@@ -13,10 +13,12 @@
 *.pce
 *.sgx
 *.neo
+!tests/roms/bin/*.neo
 *.a26
 *.bin
 *.rom
 !tests/roms/**/*.bin
+!durian-core/src/**/*.bin
 *.sav
 *.srm
 *.state

@@ -1,0 +1,3 @@
+# ngdevkit's GNU toolchain (m68k-neogeo-elf GCC/binutils, SDCC's sdasz80), Ubuntu 24.04 build.
+# Only the compilers are used: no ngdevkit runtime, BIOS or sound driver is linked (CLEAN-ROOM).
+ngdevkit-toolchain_0.1+202606181616-15~ubuntu24.04.1_amd64.deb b07ec830e884e435d1e085ce3170d5017aacb3763474c40944bf4f2d4ad0dd3f http://ppa.launchpadcontent.net/dciabrin/ngdevkit/ubuntu/pool/main/n/ngdevkit-toolchain/

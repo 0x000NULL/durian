@@ -1,6 +1,9 @@
 # ROM format: how Durian loads Neo Geo games
 
-Status: **proposal, 2026-10-12**, to be decided before M2.
+Status: **FINAL, 2026-10-12.** The proposal below was accepted, with
+the CC0 software list as a public dat description: MAME-style zip sets first, `.neo` alongside,
+one internal `Cart`, Durian's own test programs as `.neo`. Open until v1.0: how a Neo Geo set is
+told apart from another fruit's zipped cart (the last section).
 
 ## The short answer
 
@@ -120,3 +123,33 @@ system. Zips are inflated straight into the final buffers (one copy, no temp fil
 4. Is the use of the CC0 `hash/neogeo.xml` acceptable as "public dat descriptions" under the
    clean-room rule? It sits in MAME's repository, but it is a separately licensed data file,
    not the `neogeo` drivers.
+
+## Answers (2026-10-12)
+
+- RomM keeps Neo Geo games in its MAME-set "arcade" platform (id 83). The six exit titles are
+  complete parent zips with MAME chip names (`201-p1.p1`, `214-p2.sp2`, pbobblen's `d96-07.ep1`);
+  RomM holds no `.neo`.
+- `neogeo.zip` (the BIOS set) sits beside the games in RomM. It is never fetched; Durian refuses
+  it (`CartError::Bios`) by name (`neogeo.zip`) and by member names (`sfix.sfix`, `sm1.sm1`,
+  `000-lo.lo`, `*.sp1`, `uni-bios*`). A CRC check would need the BIOS CRCs, which no allowed source
+  lists, so the names are the test; a zip that matches no set and holds no P ROM is refused
+  anyway ("no P ROM among the files").
+
+## Open: `.zip` and the launcher's `archives` (before v1.0)
+
+The launcher hands a fruit an archive when a file inside it has one of the fruit's `ext`
+(LAUNCHER-CONTRACT "Archives"). A Neo Geo set has no single game extension: its members are
+chips (`.p1 .sp2 .ep1 .s1 .m1 .v1 .c1` ...). How Durian can be told apart, best first:
+
+1. **By member names (recommended).** Durian's `LAUNCHER` lists `archives .zip` and `ext .neo`,
+   plus a new key, say `members .p1 .sp2 .ep1`, that claims a zip holding a P-ROM chip. No other
+   fruit's cart is named like that, and a loose `.p1` is never offered as a game. This needs one
+   launcher change: a key read only for archives.
+2. **By folder.** Zips in Durian's own `games/` folder go to Durian; zips in extra folders
+   follow the existing rule. This needs no launcher change, but a Neo Geo set in a mixed folder is
+   missed.
+3. **By the set database.** The launcher would need Durian's CRC list. That is too heavy for the
+   launcher, and it does not cover homebrew.
+
+Durian itself needs no hint: it identifies a set by its CRCs (`SetDb::identify`) and says why it
+refuses one that is not a game.

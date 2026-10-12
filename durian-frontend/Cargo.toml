@@ -1,0 +1,18 @@
+[package]
+name = "durian-frontend"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+description = "Durian, the desktop player for durian-core. M0: the headless runner; the window, library and settings (on basket-ui/basket-app v0.6.0) arrive at M3."
+
+[[bin]]
+name = "durian"
+path = "src/main.rs"
+
+[dependencies]
+durian-core = { path = "../durian-core", features = ["savestate"] }
+durian-test = { path = "../durian-test" }
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }

@@ -1,0 +1,3 @@
+# MAME hash/neogeo.xml (CC0-1.0), the source of durian-core/src/cart/setdb.txt
+commit 954def46685cd0276671138fbd032036b1a771fb
+sha256 7a5336c9d4f337f2cc41a1171ac2a5fa9464662e59b2c1d1133bdbc27fe42402

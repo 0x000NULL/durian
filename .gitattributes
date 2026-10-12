@@ -1,0 +1,13 @@
+# Generated data, scripts and test-program sources are hashed or run in Linux containers: keep LF.
+*.sh text eol=lf
+*.py text eol=lf
+*.md text eol=lf
+*.txt text eol=lf
+*.toml text eol=lf
+*.rs text eol=lf
+tests/roms/** text eol=lf
+tests/roms/bin/** binary
+*.png binary
+*.ico binary
+*.bin binary
+*.neo binary
