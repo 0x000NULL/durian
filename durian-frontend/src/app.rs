@@ -1414,9 +1414,14 @@ mod tests {
         session_as(rom, durian_core::Settings::default())
     }
 
+    /// A session on the fixed headless calendar: `Session::new` seeds the MVS calendar from the
+    /// host clock, and the calendar is machine state, so two sessions made a second apart would
+    /// differ before any frame runs.
     fn session_as(rom: &Path, machine: durian_core::Settings) -> Session {
         let save = crate::glue::save_path(&rom.with_file_name("saves"), rom);
-        Session::new(rom, save, machine, AudioMode::Off, None, 10).unwrap()
+        let mut s = Session::new(rom, save, machine, AudioMode::Off, None, 10).unwrap();
+        s.console.ng.set_calendar(durian_core::rtc::Calendar::default());
+        s
     }
 
     fn rom_in(tag: &str) -> (PathBuf, PathBuf) {
