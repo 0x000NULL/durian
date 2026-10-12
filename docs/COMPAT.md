@@ -36,8 +36,8 @@ fetches it.
 |---|---|---|---|
 | Metal Slug | mslug | yes: NGH 0201, P 2 MB (P1 halves swapped) | M3: playable from a coin-up on MVS (COIN, CREDIT 01, START: Mission 1) and from the AES start (START, then A at the menu). Calls CARD load (2) at game start. M2: the attract loop runs (the shell impact at frame 550, the title at 900). The grey crack through the logo is the impact crater's art: the logo lands over it (frame 550 shows the crater alone); 38 sprites on that line, the background sprite showing through the logo tiles' own transparent pixels |
 | Samurai Shodown II | samsho2 | yes: NGH 0063, P 2 MB | M2: the intro text scroll runs (frames 600, 900). Calls CARD load (2) at game start |
-| The King of Fighters '96 | kof96 | yes: NGH 0214, P 3 MB | one watchdog reset during the boot (open, M7). Playable on AES. Calls CARD load (2) at game start; its "SAVE RECORD?" task ($1F16, entered from $54642, $58A3C, $6218A) checks the card-detect bits and compares against a record, so it most likely saves on a new high score. Not reached by scripted play |
-| Blazing Star | blazstar | yes: NGH 0239, P 3 MB | one watchdog reset during the boot (open, M7). "iNSERT COIN(S)" is the game's own font: ASCII tile codes in palette 6 from the cart's 256 KB S ROM. Calls CARD search (1) and CARD_ERROR |
+| The King of Fighters '96 | kof96 | yes: NGH 0214, P 3 MB | one watchdog reset on an MVS's first boot: its security check (HLE BIOS, Watchdog). Playable on MVS and AES. Calls CARD load (2) at game start; its "SAVE RECORD?" task ($1F16, entered from $54642, $58A3C, $6218A) checks the card-detect bits and compares against a record, so it most likely saves on a new high score. Not reached by scripted play |
+| Blazing Star | blazstar | yes: NGH 0239, P 3 MB | one watchdog reset on an MVS's first boot: its security check (HLE BIOS, Watchdog). Playable from a coin-up. "iNSERT COIN(S)" is the game's own font: ASCII tile codes in palette 6 from the cart's 256 KB S ROM. Calls CARD search (1) and CARD_ERROR |
 | Puzzle Bobble | pbobblen | yes: NGH 0083, P 512 KB | M2: the title (frames 300, 900). Calls CARD search (1) |
 | Top Hunter | tophuntr | yes: NGH 0046, P 2 MB | Calls CARD load (2) at game start |
 
@@ -125,8 +125,12 @@ fetches it.
 - **The eye-catcher is skipped.** A header $114 of 0 asks the system ROM to draw the NEO-GEO
   logo; Durian has no logo animation and goes straight to the demo. AES command 1 (the game's
   own logo) is not issued yet.
-- **SR on USER calls.** Commands 0 and 1 run at $2700 (interrupts off, as the wiki's command-0
-  notes imply); commands 2 and 3 run at $2000. The stack is reset to $10F300 for each.
+- **SR on USER calls.** Every command starts at $2700 (interrupts off), and the game enables them
+  when its init is done. The wiki says so for command 0; for commands 2 and 3 testing settles it:
+  a game's DEMO_END may clear work RAM on a coin, and its title rebuild a palette queue before
+  enabling interrupts. Entered at $2000 (the M1-M3 choice), VBlank ran the empty queue through
+  RAM and the watchdog reset the machine at every coin-up (`watchdog.rs`). The stack is reset to
+  $10F300 for each.
 - **SM1 is not emulated.** The cart's M1 runs from power-on; the boot sends the Z80 no command
   (no slot switch on a one-slot board). The Z80 bank windows start on the linear mapping.
 - **Coins.** With one coin chute (hard DIP 2 off, the default), every coin feeds player 1's
@@ -135,6 +139,11 @@ fetches it.
   returns, the BIOS leaves the demo itself (SYSTEM_RETURN's path): command 3 if there are
   credits, else command 2 again. Checked against the exit titles at M3/M5.
 - **Watchdog.** More than 8 frames without a kick resets the machine (the wiki's ~8 frames).
+  KOF '96 and Blazing Star rely on it as a security check (wiki "Watchdog", "As a security
+  measure"). On an MVS's first boot, their command 0 writes the backup RAM and then waits with
+  interrupts off (about 18 frames), so they reset
+  exactly once. A boot from that backup RAM never resets (`watchdog.rs`). AES has no backup RAM
+  and skips it.
 - **68000 wait states.** ROMWAIT/PWAIT are 0; the memory card adds 2 per access.
 - **Raster timer.** It runs a line at a time (384 pixels); sub-line timing is M7.
 - **The AES start.** On AES, START during command 2 or 3 calls PLAYER_START with the start

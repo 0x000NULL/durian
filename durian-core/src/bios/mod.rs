@@ -305,7 +305,9 @@ impl Hle {
         b.write8(ram::USER_REQUEST, cmd);
         // the game owns VBlank while its USER code runs
         b.write8(ram::SYSTEM_MODE, 0x80);
-        cpu.set_sr(if cmd >= 2 { 0x2000 } else { 0x2700 });
+        // interrupts off: the game enables them when its init is done (a title may rebuild its
+        // palette queue first; COMPAT "SR on USER calls")
+        cpu.set_sr(0x2700);
         cpu.a[7] = ram::STACK;
         Self::push32(cpu, b, 0x122);
     }
