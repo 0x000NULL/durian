@@ -71,6 +71,33 @@ No exit title calls HOW_TO_PLAY, SETUP_CALENDAR, CONTROLLER_SETUP or CREDIT_DOWN
 runs. Each of those has its own test program or unit test (`tests/roms/howto`, `rtc`, the
 `bios::calls` tests).
 
+## Carts Durian refuses (M7 report: protection and encryption)
+
+From the set database (MAME's CC0 software list, 307 sets with clones and bootlegs; Durian's own
+two test sets left out). `SetEntry::unsupported` refuses a set by its slot feature or by an
+`audiocrypt`/`mcu` area, with a message naming the hardware. Nothing is guessed: a refused set
+never runs half-decrypted.
+
+| Kind | Sets | Parents (examples) | What it is |
+|---|---:|---|---|
+| none (plain) | 221 | the six exit titles, nam1975 ... | plain carts: Durian runs them |
+| `boot_*` | 28 | sbp, and bootlegs of others | bootleg boards' own scrambling |
+| `cmc42_*` | 10 | zupapa, ganryu, s1945p, preisle2, bangbead, nitd, sengoku3 | NEO-CMC42: the C and S ROMs encrypted |
+| `cmc50_*` | 5 | kof2001, jockeygp | NEO-CMC50: as CMC42, plus an encrypted M1 |
+| `sma_*` | 10 | kof99, garou, mslug3, kof2000 | NEO-SMA: the P ROM scrambled, a protection device and a random-number port |
+| `pcm2_*` | 7 | mslug4, rotd, pnyaa | NEO-PCM2: the V ROMs encrypted |
+| `k2k2_*` | 10 | kof2002, matrim, samsho5, samsh5sp | the KOF 2002 family: CMC50 and PCM2 together, with a P scramble |
+| `pvc_*` | 5 | mslug5, svc, kof2003 | NEO-PVC: P banking and protection, plus CMC50 and PCM2 |
+| `rom_*` | 7 | fatfury2, ssideki, kof98, mslugx | a protection device on an otherwise plain cart (a PAL, or the KOF '98 P overlay) |
+| `mcu` area | 4 | ridhero, lbowling, trally | a protection microcontroller |
+
+**86 of 307 sets are refused, by design, until after v1.0.** Most of those are not hardware
+Durian lacks the documentation for: the wiki describes NEO-CMC, NEO-SMA and NEO-PVC. They are
+post-v1.0 because each is a decryption or protection model of its own, and the plan puts them
+there. A `.neo` made by NeoBuilder stores such a cart already decrypted (ROM-FORMAT.md), so
+those will be the first to run, through the plain path, with the `rom_*` protection devices.
+The simplest of these is the KOF '98 P overlay.
+
 ## Choices where the documentation is open
 
 - **Colour output.** Component = (5-bit value << 1) | NOT dark bit (the wiki's colour
