@@ -130,10 +130,11 @@ system. Zips are inflated straight into the final buffers (one copy, no temp fil
   complete parent zips with MAME chip names (`201-p1.p1`, `214-p2.sp2`, pbobblen's `d96-07.ep1`);
   RomM holds no `.neo`.
 - `neogeo.zip` (the BIOS set) sits beside the games in RomM. It is never fetched; Durian refuses
-  it (`CartError::Bios`) by name (`neogeo.zip`) and by member names (`sfix.sfix`, `sm1.sm1`,
-  `000-lo.lo`, `*.sp1`, `uni-bios*`). A CRC check would need the BIOS CRCs, which no allowed source
-  lists, so the names are the test; a zip that matches no set and holds no P ROM is refused
-  anyway ("no P ROM among the files").
+  it (`CartError::Bios`) by name (`neogeo.zip`), by member names (`sfix.sfix`, `sm1.sm1`,
+  `000-lo.lo`, `*.sp1`, `uni-bios*`), and by member CRC32. The wiki lists the CRCs of the 15
+  known system ROMs, SFIX and LO (`set::BIOS_CRCS`). Durian only compares those hashes; it never
+  reads a matching file. A zip that matches no set and holds no P ROM is refused anyway ("no P
+  ROM among the files").
 
 ## Open: `.zip` and the launcher's `archives` (before v1.0)
 

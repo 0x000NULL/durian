@@ -278,15 +278,27 @@ impl SetDb {
     }
 }
 
-/// Members whose names mark a Neo Geo BIOS set (the system ROM, SFIX, SM1, L0). Durian never
-/// opens one; the library hides such zips.
-pub fn is_bios_set(stem: &str, members: &[&str]) -> bool {
+/// The CRC32s of the known system ROMs, SFIX and LO chips, as the NeoGeo Development Wiki lists
+/// them ("System ROM", "SFIX ROM", "L0 ROM"). Durian only compares them: it never opens a match.
+pub const BIOS_CRCS: [u32; 17] = [
+    0xC7F2FA45, 0x9036D879, 0x2723A5B5, 0xE72943DE, 0x62F021F4, 0x91B64BE3, 0xF0E8F27D, 0xACEDE59C, 0x9FB0ABE4, 0x03CC9F6A, 0xDFF6D41F,
+    0x162F0EBE, 0xD27A71F1, 0x16D0C132, 0x698EBB7D, // system ROMs
+    0xC2EA0CFD, // SFIX
+    0x5A86CFF2, // LO
+];
+
+/// Whether a zip is a Neo Geo BIOS set (the system ROM, SFIX, SM1, L0): by its name, its
+/// members' names, or their CRCs. Durian never opens one; the library hides such zips.
+pub fn is_bios_set(stem: &str, members: &[(&str, u32)]) -> bool {
     if stem.eq_ignore_ascii_case("neogeo") {
         return true;
     }
-    members.iter().any(|m| {
+    members.iter().any(|&(m, crc)| {
         let m = m.rsplit(['/', '\\']).next().unwrap_or(m).to_ascii_lowercase();
-        matches!(m.as_str(), "sfix.sfix" | "sm1.sm1" | "000-lo.lo") || m.ends_with(".sp1") || m.starts_with("uni-bios")
+        matches!(m.as_str(), "sfix.sfix" | "sm1.sm1" | "000-lo.lo")
+            || m.ends_with(".sp1")
+            || m.starts_with("uni-bios")
+            || BIOS_CRCS.contains(&crc)
     })
 }
 
@@ -425,9 +437,10 @@ mod tests {
         let err = real.assemble(real.find("mslug3").unwrap(), &mut |_| None).unwrap_err();
         assert!(matches!(err, CartError::Unsupported { .. }), "{err}");
         assert!(is_bios_set("neogeo", &[]));
-        assert!(is_bios_set("whatever", &["sp-s2.sp1", "x"]));
-        assert!(is_bios_set("x", &["SFIX.SFIX"]));
-        assert!(!is_bios_set("mslug", &["201-p1.p1", "201-s1.s1"]));
+        assert!(is_bios_set("whatever", &[("sp-s2.sp1", 1), ("x", 2)]));
+        assert!(is_bios_set("x", &[("SFIX.SFIX", 3)]));
+        assert!(is_bios_set("renamed", &[("a.bin", 0x9036D879)]), "by CRC");
+        assert!(!is_bios_set("mslug", &[("201-p1.p1", 0x08d8daa5), ("201-s1.s1", 0x2f55958d)]));
     }
 
     #[test]

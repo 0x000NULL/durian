@@ -96,7 +96,7 @@ fn stem(path: &Path) -> String {
 pub fn open_zip(path: &Path) -> anyhow::Result<Cart> {
     let name = stem(path);
     let index = zip_index(path)?;
-    let names: Vec<&str> = index.iter().map(|(n, _)| n.as_str()).collect();
+    let names: Vec<(&str, u32)> = index.iter().map(|(n, c)| (n.as_str(), *c)).collect();
     if is_bios_set(&name, &names) {
         return Err(CartError::Bios(name).into());
     }
