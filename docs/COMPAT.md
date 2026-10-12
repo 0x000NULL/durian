@@ -44,6 +44,10 @@ fetches it.
 
 - **Colour output.** Component = (5-bit value << 1) | NOT dark bit (the wiki's colour
   converter), expanded to 8 bits as (v << 2) | (v >> 4).
+  So the dark bit is the shared lowest bit of all three components: one DAC step (4 of 255),
+  zero components included. The lspc swatches pin it. Grey $0888 / $8888 = (134,134,134) /
+  (130,130,130); red $4F00 / $CF00 = (255,4,4) / (251,0,0) (`lspc_passes_its_checks`). On
+  screen the checkerboard halves are close to indistinguishable, as on hardware.
 - **The L0 zoom table: derived.** `reverse8(s ^ $88) <= z` (CLEAN-ROOM "Derived: the L0 rule").
   It matches the wiki's example and the published CRC of the LO dump. The check on screen is the
   M2 Samurai Shodown II shots.

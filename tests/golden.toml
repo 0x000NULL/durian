@@ -5,7 +5,7 @@
 # `path` is relative to DURIAN_ROMS (local only; skipped when unset), or to the repository with
 # `in_repo = true` (Durian's own programs in tests/roms/bin).
 #
-# Reviewed: none yet (M2 contact sheet sent 2026-10-12).
+# Reviewed: all M2 shots (2026-10-12, sheet at 3f42873).
 
 # Durian's own hello (tests/roms/hello): the HLE boot, the fix layer.
 [[program]]
@@ -14,7 +14,7 @@ path = "tests/roms/bin/hello.neo"
 in_repo = true
 frames = 60
 shot = [
-    { frame = 60, name = "screen", hash = "" },
+    { frame = 60, name = "screen", hash = "be031085af2db80e" },
 ]
 
 # Durian's own lspc (tests/roms/lspc): flips, a sticky chain, both shrinks, auto-animation (the
@@ -25,8 +25,8 @@ path = "tests/roms/bin/lspc.neo"
 in_repo = true
 frames = 440
 shot = [
-    { frame = 400, name = "screen", hash = "" },
-    { frame = 440, name = "anim", hash = "" },
+    { frame = 400, name = "screen", hash = "e8ec003513d55661" },
+    { frame = 440, name = "anim", hash = "5e46423b5a7990d0" },
 ]
 
 # The M2 exit titles' attract screens (no input: the MVS demo loop).
@@ -35,8 +35,8 @@ name = "pbobblen"
 path = "pbobblen.zip"
 frames = 900
 shot = [
-    { frame = 300, name = "attract-300", hash = "" },
-    { frame = 900, name = "attract-900", hash = "" },
+    { frame = 300, name = "attract-300", hash = "193867bd8a371b4e" },
+    { frame = 900, name = "attract-900", hash = "f91de1278e251433" },
 ]
 
 [[program]]
@@ -45,8 +45,8 @@ path = "mslug.zip"
 frames = 900
 shot = [
     # the shell's impact crater: the logo lands over it, so the grey crack through the logo is art
-    { frame = 550, name = "attract-550", hash = "" },
-    { frame = 900, name = "attract-900", hash = "" },
+    { frame = 550, name = "attract-550", hash = "5f434a62a9e5e6f3" },
+    { frame = 900, name = "attract-900", hash = "aa331e906ec38cb1" },
 ]
 
 [[program]]
@@ -54,6 +54,6 @@ name = "samsho2"
 path = "samsho2.zip"
 frames = 900
 shot = [
-    { frame = 600, name = "attract-600", hash = "" },
-    { frame = 900, name = "attract-900", hash = "" },
+    { frame = 600, name = "attract-600", hash = "dff290562fb11376" },
+    { frame = 900, name = "attract-900", hash = "d70be77ac0b0724c" },
 ]

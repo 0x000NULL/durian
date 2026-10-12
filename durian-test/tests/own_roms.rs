@@ -82,4 +82,15 @@ fn lspc_passes_its_checks() {
     assert!(log.contains("lspc: 6/6 passed"), "{log}");
     assert!(!log.contains("FAIL"), "{log}");
     assert_eq!(ng.watchdog_resets, 0);
+    // the dark-bit swatches (row 4, y 200): checkerboards of a colour with and without the dark
+    // bit, which clears the shared LSB of the 6-bit DAC, so each half is 4 levels darker
+    let colours = |x0: usize| {
+        let mut c: Vec<u32> =
+            (200..216).flat_map(|y| (x0..x0 + 16).map(move |x| (x, y))).map(|(x, y)| ng.frame[y * 320 + x]).collect();
+        c.sort();
+        c.dedup();
+        c
+    };
+    assert_eq!(colours(100), [0x828282, 0x868686], "grey $0888 / $8888");
+    assert_eq!(colours(124), [0xFB0000, 0xFF0404], "red $4F00 / $CF00");
 }
