@@ -49,6 +49,8 @@ fn the_assets_are_pinned_and_deterministic() {
 #[test]
 fn they_boot_through_the_zip_path() {
     let dir = std::env::temp_dir().join(format!("durian-test-sets-{}", std::process::id()));
+    // start empty: a stale zip beside the clone would hide a missing parent
+    let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     for (name, bytes) in assets() {
         std::fs::write(dir.join(name), bytes).unwrap();

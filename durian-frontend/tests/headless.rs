@@ -8,6 +8,8 @@ const HELLO: &[u8] = include_bytes!("../../tests/roms/bin/hello.neo");
 
 fn scratch(tag: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("durian-{tag}-{}", std::process::id()));
+    // start empty: a pid can come back on CI with an earlier run's files still there
+    let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }

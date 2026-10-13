@@ -564,10 +564,19 @@ impl App {
         let folders = Self::library_folders(&settings, cli.rom.as_deref());
         let cache = if settings_path.is_some() { Self::cache_dir() } else { None };
         let library = Library::new(folders, cache, std::sync::Arc::new(crate::glue::NeoGeoPlatform));
-        // tests (no settings file) keep their saves in a folder of their own
+        // tests (no settings file) keep their saves in a fresh, empty folder of their own: a pid
+        // alone is not unique across runs (CI's containers reuse pids while /tmp persists, so a
+        // save from an earlier run came back)
         let saves_dir = match (&settings_path, Self::saves_dir()) {
             (Some(_), Some(d)) => d,
-            _ => std::env::temp_dir().join(format!("durian-saves-{}", std::process::id())),
+            _ => {
+                static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+                let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+                let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let d = std::env::temp_dir().join(format!("durian-saves-{}-{nanos}-{n}", std::process::id()));
+                let _ = std::fs::remove_dir_all(&d);
+                d
+            }
         };
         let mut app = App {
             screen: Screen::Library,
