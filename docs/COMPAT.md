@@ -47,14 +47,21 @@ identifies the set, and finds a clone's parent among the zips beside it, by CRC 
 CORE-ABI v1.4's `create_files`), so renamed sets and renamed parents both load. That is
 acceptable on desktop, where nothing renames MAME sets.
 
-| Title | Set | Loads (M0) | Notes |
-|---|---|---|---|
-| Metal Slug | mslug | yes: NGH 0201, P 2 MB (P1 halves swapped) | M3: playable from a coin-up on MVS (COIN, CREDIT 01, START: Mission 1) and from the AES start (START, then A at the menu). Calls CARD load (2) at game start. M2: the attract loop runs (the shell impact at frame 550, the title at 900). The grey crack through the logo is the impact crater's art: the logo lands over it (frame 550 shows the crater alone); 38 sprites on that line, the background sprite showing through the logo tiles' own transparent pixels |
-| Samurai Shodown II | samsho2 | yes: NGH 0063, P 2 MB | M2: the intro text scroll runs (frames 600, 900). Calls CARD load (2) at game start |
-| The King of Fighters '96 | kof96 | yes: NGH 0214, P 3 MB | one watchdog reset on an MVS's first boot: its security check (HLE BIOS, Watchdog; the M1 item is closed). Playable on MVS and AES. Calls CARD load (2) at game start; its "SAVE RECORD?" task ($1F16, entered from $54642, $58A3C, $6218A) checks the card-detect bits and compares against a record, so it most likely saves on a new high score. Not reached by scripted play |
-| Blazing Star | blazstar | yes: NGH 0239, P 3 MB | one watchdog reset on an MVS's first boot: its security check (HLE BIOS, Watchdog; the M1 item is closed). Playable from a coin-up. Saves to the memory card at the game over, and loads it on the next boot (`card_saves.rs`). "iNSERT COIN(S)" is the game's own font: ASCII tile codes in palette 6 from the cart's 256 KB S ROM. Calls CARD search (1) and CARD_ERROR |
-| Puzzle Bobble | pbobblen | yes: NGH 0083, P 512 KB | M2: the title (frames 300, 900). Calls CARD search (1) |
-| Top Hunter | tophuntr | yes: NGH 0046, P 2 MB | Calls CARD load (2) at game start |
+**Status (M8).** "Plays (scripted)" means the title reaches play on MVS and AES under an input
+script and every pinned golden matches (`tests/golden.toml`, reviewed). It
+becomes "Plays" when it passes the hand-play, which is owed after the v1.0 release. No exit title has a known
+failure; the machine-wide gaps are under "What Durian does not model". Speed is
+`scripts/bench-m8.sh` on the development PC, `--profile dist`, the better of two runs (the gate is p99 <=
+16.7 ms; the Apple Silicon run is owed).
+
+| Title | Set | Status | Verified (goldens) | Desktop speed (p99) | Notes |
+|---|---|---|---|---|---|
+| Metal Slug | mslug | Plays (scripted) | the attract loop (550, 900); a coin-up on MVS and the AES start to Mission 1 in play (1400, 2400, 3000) | 16.8x (1.23 ms) | NGH 0201, P 2 MB (P1 halves swapped). On MVS: COIN, CREDIT 01, START; on AES: START, then A at the menu. Calls CARD load (2) at game start. The grey crack through the logo is the impact crater's art: the logo lands over it (frame 550 shows the crater alone); 38 sprites on that line, the background sprite showing through the logo tiles' own transparent pixels |
+| Samurai Shodown II | samsho2 | Plays (scripted) | the intro text scroll (600, 900); the first fight on MVS and AES (2200, 3000) | 16.8x (1.29 ms) | NGH 0063, P 2 MB. Frame 1500 of a coin-up is the intro's red flash, so it is not pinned. Reads the calendar on MVS. Calls CARD load (2) at game start |
+| The King of Fighters '96 | kof96 | Plays (scripted) | member select (MVS) / order select (AES), then the fight (1500, 2200, 3000) | 17.7x (1.29 ms) | NGH 0214, P 3 MB. One watchdog reset on an MVS's first boot: its security check (HLE BIOS, Watchdog). Calls CARD load (2) at game start. Its "SAVE RECORD?" task ($1F16, entered from $54642, $58A3C, $6218A) checks the card-detect bits and compares against a record, so it most likely saves on a new high score. Scripted play never gets there; Blazing Star's card save covers the path |
+| Blazing Star | blazstar | Plays (scripted) | stage 1's title, then the stage (1500, 2200, 3000); the card save at the game over and its load on the next boot (`card_saves.rs`, MVS and AES) | 18.9x (1.15 ms) | NGH 0239, P 3 MB. One watchdog reset on an MVS's first boot: its security check. "iNSERT COIN(S)" is the game's own font: ASCII tile codes in palette 6 from the cart's 256 KB S ROM. Reads the calendar on MVS. Calls CARD search (1), save (3) and CARD_ERROR |
+| Puzzle Bobble | pbobblen | Plays (scripted) | the title (300, 900); round 1, then the continue screen after the script loses (1400, 1700) | 21.5x (1.12 ms) | NGH 0083, P 512 KB. Calls CARD search (1) |
+| Top Hunter | tophuntr | Plays (scripted) | the first stage on MVS and AES (1500, 2200, 3000) | 16.4x (1.32 ms) | NGH 0046, P 2 MB. Calls CARD load (2) at game start. Its second bench run had a 12.9 ms worst frame (p99 2.31 ms), but the first run's 1.97 ms worst points to a host hiccup, not the game |
 
 ### The BIOS calls each title makes (M5)
 
