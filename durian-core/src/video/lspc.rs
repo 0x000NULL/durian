@@ -100,8 +100,13 @@ pub struct Lspc {
     rgb: Box<[u32]>,
     #[cfg_attr(feature = "savestate", serde(skip, default = "l0::build"))]
     l0: Box<[u8; 0x10000]>,
-    #[cfg_attr(feature = "savestate", serde(skip, default = "linebuf_default"))]
-    linebuf: Box<[u16]>,
+    /// The sprite lists of the next two lines (by line parity): a count, then sprite numbers.
+    /// Mid-frame only: a frame boundary leaves none pending, so states skip them.
+    #[cfg_attr(feature = "savestate", serde(skip, default = "lists_default"))]
+    lists: Box<[[u16; 1 + SPRITES_PER_LINE]; 2]>,
+    /// The two line buffers (by line parity, 512 pixels each): one being drawn, one shown.
+    #[cfg_attr(feature = "savestate", serde(skip, default = "sprbuf_default"))]
+    sprbuf: Box<[u16]>,
 }
 
 #[cfg(feature = "savestate")]
@@ -110,8 +115,13 @@ fn rgb_default() -> Box<[u32]> {
 }
 
 #[cfg(feature = "savestate")]
-fn linebuf_default() -> Box<[u16]> {
-    vec![EMPTY; 512].into_boxed_slice()
+fn lists_default() -> Box<[[u16; 1 + SPRITES_PER_LINE]; 2]> {
+    Box::new([[0; 1 + SPRITES_PER_LINE]; 2])
+}
+
+#[cfg(feature = "savestate")]
+fn sprbuf_default() -> Box<[u16]> {
+    vec![EMPTY; 1024].into_boxed_slice()
 }
 
 impl Default for Lspc {
@@ -148,7 +158,8 @@ impl Lspc {
             line: 0,
             rgb: vec![0; 8192].into_boxed_slice(),
             l0: l0::build(),
-            linebuf: vec![EMPTY; 512].into_boxed_slice(),
+            lists: Box::new([[0; 1 + SPRITES_PER_LINE]; 2]),
+            sprbuf: vec![EMPTY; 1024].into_boxed_slice(),
         };
         l.refresh_rgb();
         l
@@ -269,22 +280,24 @@ impl Lspc {
         }
     }
 
-    /// Draws active line `v` (0..224) into `out` (320 pixels, 0RGB).
+    /// Draws active line `v` (0..224) into `out` (320 pixels, 0RGB) in one go: the sprite list,
+    /// the sprites and the output all from the state now (tests and redraws; the machine runs
+    /// the three steps on their own lines: `parse`, `render_sprites`, `output`).
     /// `c` is the sprite ROM (pair-interleaved), `s` the fix ROM in use.
     pub fn render_line(&mut self, v: usize, out: &mut [u32], c: &[u8], s: &[u8]) {
-        let buf = &mut self.linebuf;
-        buf[..W].fill(EMPTY);
-        // sprite lines count from the top border, 16 lines above the first active line
-        let y = (v + 16) as u16;
-        let c_tiles = c.len() / 128;
+        self.parse(v);
+        self.render_sprites(v, c);
+        self.output(v, out, s);
+    }
+
+    /// Every sprite's position this line would use, sticky chains resolved, and its shrunk
+    /// width (horizontal shrink + 1).
+    fn placements(&self, out: &mut [(Placed, u16); SPRITES]) {
         let mut placed = Placed::default();
         let mut prev_width = 16u16;
-        let mut drawn = 0;
-        let anim_off = self.mode & 0x08 != 0;
-        for i in 0..SPRITES {
+        for (i, slot) in out.iter_mut().enumerate() {
             let scb2 = self.vram[0x8000 + i];
             let scb3 = self.vram[0x8200 + i];
-            let hshrink = ((scb2 >> 8) & 0xF) as usize;
             if scb3 & 0x40 != 0 && i > 0 {
                 // sticky: right of the previous sprite (its shrunk width), its Y, height and
                 // vertical shrink
@@ -292,21 +305,62 @@ impl Lspc {
             } else {
                 placed = Placed { x: self.vram[0x8400 + i] >> 7, y: scb3 >> 7, height: scb3 & 0x3F, vshrink: scb2 as u8 };
             }
-            prev_width = hshrink as u16 + 1;
-            if placed.height == 0 {
+            prev_width = ((scb2 >> 8) & 0xF) + 1;
+            *slot = (placed, prev_width);
+        }
+    }
+
+    /// The line within a sprite's 512-line window for active line `v`: Y counts up from 496 at
+    /// the top border, and sprite lines count from the top border, 16 lines above the first
+    /// active line.
+    fn window_line(placed: &Placed, v: usize) -> u16 {
+        ((v + 16) as u16 + placed.y + 16) & 0x1FF
+    }
+
+    /// The parse for active line `v` (wiki "Rendering logic": two lines ahead): the sprites, in
+    /// VRAM order, whose window covers the line, at most 96 (the later ones are skipped, wiki
+    /// "Sprites per line limit").
+    pub fn parse(&mut self, v: usize) {
+        let mut placed = [(Placed::default(), 0u16); SPRITES];
+        self.placements(&mut placed);
+        let list = &mut self.lists[v & 1];
+        let mut n = 0;
+        for (i, (p, _)) in placed.iter().enumerate() {
+            if p.height == 0 {
                 continue;
             }
-            // the line within the sprite's 512-line window: Y counts up from 496 at the top border
-            let n = (y + placed.y + 16) & 0x1FF;
-            let rows = if placed.height >= 32 { 512 } else { placed.height * 16 };
-            if n >= rows {
-                continue;
+            let rows = if p.height >= 32 { 512 } else { p.height * 16 };
+            if Self::window_line(p, v) < rows {
+                list[1 + n] = i as u16;
+                n += 1;
+                if n == SPRITES_PER_LINE {
+                    break;
+                }
             }
-            if drawn == SPRITES_PER_LINE {
-                break;
-            }
-            drawn += 1;
-            let z = placed.vshrink as usize;
+        }
+        list[0] = n as u16;
+    }
+
+    /// Draws the sprites `parse` listed for active line `v` into its line buffer (wiki: the line
+    /// before it is shown), from their attributes now. A sprite moved since the parse is drawn
+    /// where it is now, at the row the line falls on.
+    pub fn render_sprites(&mut self, v: usize, c: &[u8]) {
+        let mut placed = [(Placed::default(), 0u16); SPRITES];
+        self.placements(&mut placed);
+        let buf = &mut self.sprbuf[(v & 1) * 512..][..512];
+        buf[..W].fill(EMPTY);
+        let c_tiles = c.len() / 128;
+        if c_tiles == 0 {
+            return;
+        }
+        let anim_off = self.mode & 0x08 != 0;
+        let list = &self.lists[v & 1];
+        for &i in &list[1..1 + list[0] as usize] {
+            let i = i as usize;
+            let (p, width) = placed[i];
+            let hshrink = (width - 1) as usize;
+            let n = Self::window_line(&p, v);
+            let z = p.vshrink as usize;
             let (tile_idx, row) = if n < 256 {
                 let e = self.l0[z * 256 + n as usize];
                 ((e >> 4) as usize, (e & 0xF) as usize)
@@ -324,16 +378,13 @@ impl Lspc {
                     tile = (tile & !3) | (self.anim_counter as usize & 3);
                 }
             }
-            if c_tiles == 0 {
-                continue;
-            }
             let tile = tile % c_tiles;
             let row = if attr & 2 != 0 { row ^ 15 } else { row };
             let pal = (attr >> 8) << 4;
             let pixels = sprite_row(c, tile, row);
             let hflip = attr & 1 != 0;
             let mask = HSHRINK[hshrink];
-            let mut x = placed.x as usize;
+            let mut x = p.x as usize;
             for j in 0..16 {
                 if mask & (1 << (15 - j)) == 0 {
                     continue;
@@ -345,6 +396,12 @@ impl Lspc {
                 x = (x + 1) & 0x1FF;
             }
         }
+    }
+
+    /// Shows active line `v`: its line buffer, then the fix layer over it, drawn now from the fix
+    /// map (in real time, wiki "Rendering logic"), through the palettes as they are now.
+    pub fn output(&mut self, v: usize, out: &mut [u32], s: &[u8]) {
+        let buf = &mut self.sprbuf[(v & 1) * 512..][..512];
         // the fix layer, over everything: column-major map, 8 x 8 tiles, palettes 0-15
         let fy = v + 16;
         let (frow, fline) = (fy >> 3, fy & 7);
