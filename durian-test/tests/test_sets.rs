@@ -44,7 +44,8 @@ fn the_assets_are_pinned_and_deterministic() {
     }
 }
 
-/// The parent boots to hello's picture; the clone, with the parent beside it, to its own.
+/// The parent boots to hello's picture; the clone, with the parent beside it under any name,
+/// to its own; a clone without its parent says so.
 #[test]
 fn they_boot_through_the_zip_path() {
     let dir = std::env::temp_dir().join(format!("durian-test-sets-{}", std::process::id()));
@@ -58,10 +59,16 @@ fn they_boot_through_the_zip_path() {
     };
     let neo = frame("durian-hello.neo");
     assert_eq!(frame("durian-hello.zip"), neo, "the set is hello");
-    // the harness finds a clone's parent by its set name beside it
+    // the clone finds its parent by CRC under the release's names, and under the set names
+    let clone = frame("durian-helloc.zip");
+    assert_ne!(clone, neo, "the clone's own greeting");
     std::fs::rename(dir.join("durian-hello.zip"), dir.join("durianhello.zip")).unwrap();
     std::fs::rename(dir.join("durian-helloc.zip"), dir.join("durianhelloc.zip")).unwrap();
-    assert_ne!(frame("durianhelloc.zip"), neo, "the clone's own greeting");
+    assert_eq!(frame("durianhelloc.zip"), clone);
+    // without its parent
+    std::fs::remove_file(dir.join("durianhello.zip")).unwrap();
+    let err = durian_test::open_cart(&dir.join("durianhelloc.zip")).unwrap_err().to_string();
+    assert!(err.contains("clone of durianhello") && err.contains("durianhello.zip"), "{err}");
     let _ = std::fs::remove_dir_all(&dir);
 }
 

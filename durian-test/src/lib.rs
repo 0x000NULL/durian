@@ -92,8 +92,28 @@ fn stem(path: &Path) -> String {
     path.file_stem().unwrap_or_default().to_string_lossy().to_string()
 }
 
-/// Opens a zip set: refuses BIOS sets, identifies the set by name and CRCs (looking in the
-/// parent's zip beside it), and assembles it; an unknown zip falls back to chip names.
+/// The zip beside `path` holding every CRC in `missing`: the parent's own name first
+/// (`<parent>.zip`), then every other zip in the folder (central directories only), so a
+/// renamed parent is found as in CORE-ABI v1.4's `create_files`.
+fn find_parent(path: &Path, parent: &str, missing: &[u32]) -> Option<PathBuf> {
+    let holds = |p: &Path| zip_index(p).is_ok_and(|ix| missing.iter().all(|c| ix.iter().any(|m| m.1 == *c)));
+    let named = path.with_file_name(format!("{parent}.zip"));
+    if named.is_file() && holds(&named) {
+        return Some(named);
+    }
+    let dir = path.parent()?;
+    let mut zips: Vec<PathBuf> = std::fs::read_dir(dir)
+        .ok()?
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|p| p != path && p.extension().is_some_and(|x| x.eq_ignore_ascii_case("zip")))
+        .collect();
+    zips.sort();
+    zips.into_iter().find(|p| holds(p))
+}
+
+/// Opens a zip set: refuses BIOS sets, identifies the set by its members' CRCs (the name only
+/// breaks ties), finds a clone's parent by CRC among the zips beside it, and assembles it; an
+/// unknown zip falls back to chip names.
 pub fn open_zip(path: &Path) -> anyhow::Result<Cart> {
     let name = stem(path);
     let index = zip_index(path)?;
@@ -102,16 +122,20 @@ pub fn open_zip(path: &Path) -> anyhow::Result<Cart> {
         return Err(CartError::Bios(name).into());
     }
     let db = SetDb::get();
-    let mut crcs: Vec<u32> = index.iter().map(|m| m.1).collect();
-    // a clone's missing chips live in its parent's zip, beside it
-    let parent_zip =
-        db.find(&name).and_then(|s| s.parent.as_ref()).map(|p| path.with_file_name(format!("{p}.zip"))).filter(|p| p.is_file());
-    if let Some(pz) = &parent_zip {
-        crcs.extend(zip_index(pz)?.into_iter().map(|m| m.1));
-    }
-    let Some(set) = db.identify(&name, &crcs) else {
+    let crcs: Vec<u32> = index.iter().map(|m| m.1).collect();
+    let Some(set) = db.best(&name, &crcs) else {
         let files = read_zip(path)?.into_iter().map(|m| (m.name, m.data)).collect();
         return Ok(assemble_generic(&name, files)?);
+    };
+    // a clone's missing chips live in its parent's zip, beside it
+    let missing = db.missing(set, &crcs);
+    let parent_zip = match (&set.parent, missing.is_empty()) {
+        (_, true) => None,
+        (Some(p), false) => Some(
+            find_parent(path, p, &missing)
+                .ok_or_else(|| anyhow::anyhow!("{} is a clone of {p}: put {p}.zip (its parent set) in the same folder", set.name))?,
+        ),
+        (None, false) => None, // assemble names the missing chip
     };
     let mut members = read_zip(path)?;
     if let Some(pz) = &parent_zip {
