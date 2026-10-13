@@ -207,12 +207,22 @@ impl NeoGeo {
             let Board { sound, cart, .. } = &mut self.board;
             let vb = if cart.v2.is_empty() { &cart.v1 } else { &cart.v2 };
             sound.run(Z80_T_PER_LINE, &cart.m, &cart.v1, vb, &mut self.audio);
-            if (FIRST_ACTIVE_LINE..FIRST_ACTIVE_LINE + SCREEN_H as u32).contains(&line) {
-                let v = (line - FIRST_ACTIVE_LINE) as usize;
-                let row = &mut self.frame[v * SCREEN_W..(v + 1) * SCREEN_W];
-                let Board { lspc, cart, sfix, .. } = &mut self.board;
+            // the LSPC's pipeline (wiki "Rendering logic"): at the end of each line it shows this
+            // line (its line buffer, with the fix layer and the palettes as they are now), draws
+            // the next line's sprites into the other line buffer, and parses the line after that
+            let v = line as isize - FIRST_ACTIVE_LINE as isize;
+            let active = |v: isize| (0..SCREEN_H as isize).contains(&v);
+            let Board { lspc, cart, sfix, .. } = &mut self.board;
+            if active(v) {
+                let v = v as usize;
                 let s = if lspc.board_fix { &sfix[..] } else { &cart.s[..] };
-                lspc.render_line(v, row, &cart.c, s);
+                lspc.output(v, &mut self.frame[v * SCREEN_W..(v + 1) * SCREEN_W], s);
+            }
+            if active(v + 1) {
+                lspc.render_sprites((v + 1) as usize, &cart.c);
+            }
+            if active(v + 2) {
+                lspc.parse((v + 2) as usize);
             }
         }
         self.frames += 1;

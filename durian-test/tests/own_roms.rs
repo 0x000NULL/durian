@@ -117,6 +117,25 @@ fn timer_interrupts_at_its_pixel() {
     assert_eq!(ng.watchdog_resets, 0);
 }
 
+/// raster (tests/roms/raster): the LSPC's pipeline (M7, wiki "Rendering logic"). A write early in
+/// active line 100 moves a full-height bar from X 40 to X 120 and makes a second bar at X 200
+/// visible. Line 100's sprites were drawn during line 99, so the move shows from line 101; line
+/// 101 was parsed during line 99, so the new bar shows from line 102.
+#[test]
+fn sprites_follow_the_lspc_pipeline() {
+    let ng = durian_test::run(&durian_test::workspace().join("tests/roms/bin/raster.neo"), 60).unwrap();
+    let log = ng.guest_log().expect("raster wrote its log");
+    assert!(log.contains("raster: write in line 174") && log.contains("raster: 1/1 passed"), "{log}");
+    let frame = &ng.frame;
+    let backdrop = frame[300];
+    let lit = |x: usize, v: usize| frame[v * durian_core::SCREEN_W + x] != backdrop;
+    let first = |x: usize| (0..durian_core::SCREEN_H).find(|&v| lit(x, v));
+    assert!(lit(48, 0) && lit(48, 100) && !lit(48, 101), "the bar at X 40 until line 100");
+    assert_eq!(first(128), Some(101), "the move shows from line 101");
+    assert_eq!(first(208), Some(102), "the new bar shows from line 102");
+    assert!(lit(128, 223) && lit(208, 223), "both to the bottom");
+}
+
 /// dips (tests/roms/dips): the soft DIPs its header describes, as the system ROM gives them. On
 /// an MVS the defaults on the first boot, then values changed in the backup RAM (a settings
 /// menu's edit) after a reboot from the save file; an out-of-range value reads as its default;

@@ -140,6 +140,23 @@ Exposures), so whether they may be used is a question for before that work.
   up to a line late. Gate: `tests/roms/timer`, the wiki's Neo Turf Masters timing moved 40 pixels
   into its line, with IRQs in line $152 and then every two lines; the old model gives $153 and
   fails it. No pinned screen changed.
+- **The LSPC's pipeline (M7, wiki "Rendering logic").** At the end of each line Durian:
+  1. shows that line: its line buffer, with the fix layer drawn from the fix map as it is now
+     (the wiki draws fix pixels in real time) and the palettes as they are now;
+  2. draws the next line's sprites into the other line buffer, from their attributes now;
+  3. parses the line after that: which sprites cover it, at most 96, in VRAM order.
+
+  So a sprite moved mid-frame shows one line later than it was written, and a sprite that
+  newly covers a line shows two lines later. The wiki marks the parsing part of the page "a
+  draft"; the line buffers and the real-time fix layer are firm. A sprite moved between its
+  parse and its draw is drawn where it is now, at the row the line falls on. Until M7 a line was
+  drawn whole at its end. Gate: `tests/roms/raster`, a write in active line 100 that moves a bar
+  (shows from 101) and shows a new one (from 102); the old model fails it. No pinned screen
+  changed: the exit titles' pinned frames move no sprite mid-frame.
+- **Not modelled from the draft:** the parse filling an unfull list with sprite #0 (so sprite 0
+  is drawn again and again; the wiki gives that as why sprite 0 is not used). Durian treats
+  sprite 0 like any other. The parse's own timing inside its line (381 reads, 96 writes, the
+  slots) is not modelled either: a list is made at the end of the line.
 
 ## YM2610 (choices the documents leave open)
 
