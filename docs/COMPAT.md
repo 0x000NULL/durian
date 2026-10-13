@@ -20,6 +20,8 @@ the log block at $10E000 ("DLOG", a u16 big-endian length, text) and to the fix 
 | dips | soft DIPs: its header describes a time, a count, choices and a page break; it logs BIOS_GAME_DIP. MVS: the defaults, then values edited in the backup RAM after a reboot, an out-of-range value as its default; AES: the defaults | **passes** (M5): `own_roms.rs` `dips_get_their_soft_dips`; the frontend's `a_soft_dip_edit_reaches_the_next_power_on` |
 | cardui | the system ROM's memory card screens: a load with no data (the message), a save on a blank card (formatted: silently on MVS, after a question on AES), a save too big for the card (the full-card menu) | **passes** (M5): `own_roms.rs` `the_card_screens_answer_as_the_player_chooses` (MVS delete and cancel, AES format and no, write-protected); screens in `tests/golden.toml` (`cardui-aes`) |
 | howto | HOW_TO_PLAY: a command list at $10F300 (8x16 text lines through MESS_OUT, the arrows and button A blinking in loops, all four buttons) runs as a system ROM screen and returns after its 166 frames of waits | **passes** (M5): 1/1 (`own_roms.rs` `how_to_play_runs_its_list_and_returns`); screens in `tests/golden.toml` (`howto`) |
+| timer | the timer IRQ at its pixel: a frame-start reload of 106 lines + 40 pixels interrupts in line $152 (the wiki's Neo Turf Masters timing), then a repeat of 768 pixels every two lines | **passes** (M7): 2/2 (`own_roms.rs` `timer_interrupts_at_its_pixel`); a line-at-a-time timer fails it |
+| raster | the LSPC's pipeline: a write early in active line 100 moves a full-height bar (shows from line 101) and makes a new one visible (shows from line 102). Its tiles are a copy of lspc's | **passes** (M7): `own_roms.rs` `sprites_follow_the_lspc_pipeline` reads the picture; drawing a line whole at its end fails it |
 
 ## CPU suites
 
@@ -101,6 +103,24 @@ puts them there. A `.neo` made by NeoBuilder stores a CMC or PCM2 cart already d
 second megabyte and add protection reads, so they need their chip modelled even when decrypted.
 The wiki's SMA and PVC pages say they come from MAME's device sources (CLEAN-ROOM,
 Exposures), so whether they may be used is a question for before that work.
+
+## What Durian does not model (M7: accuracy)
+
+Every exit title reaches its checkpoints on MVS and AES (`tests/golden.toml`), and none shows
+a failure we know of. These are the known differences from the hardware, each with its cause.
+None is visible in the exit titles' pinned frames.
+
+| What | Durian | Why |
+|---|---|---|
+| Sprite height 33 | draws the 512-line window, like 32 | the wiki gives one sentence ("loops borders when shrinking") and an example picture, not a rule |
+| The parse's sprite #0 fill | sprite 0 is an ordinary sprite | the wiki's parsing section is a draft (LSPC, above) |
+| Timing inside a line | a line's parse, draw and output happen at its end; the fix layer and the palettes are read once a line | the wiki gives the access slots, not when within a line a 68000 write lands relative to them. So a write mid-line shows on the whole line, or from the next line (sprites), not from its pixel. Raster effects work a line at a time, as Neo Turf Masters' 2-line timer steps need |
+| The raster counter inside a line | it changes at a Durian line's start (the start of horizontal blanking) | the wiki gives each line's counter value, not the pixel at which it changes |
+| 68000 access to VRAM | every write lands at once | SNK's rule is at most one write per 12 68000 clocks (the wiki, "Rendering logic"); faster writes are the game's bug on hardware and are not reproduced |
+| The AES's clock | both systems run on the MVS's 24 MHz: 59.1856 frames a second | the wiki's "Framerate" page gives an AES 24.167829 MHz (59.599 Hz NTSC), 0.7% faster, sound included. CORE-ABI v1.4 froze one frame rate for both (15625/264), so the AES's own rate is a question for a later ABI revision, not a quiet change |
+| PAL (312 lines, 50.43 Hz) and REG_TIMERSTOP | 264 lines for every region; REG_TIMERSTOP is ignored | the MVS is 264 lines in every region; only a European AES is PAL, and its timing is not implemented before v1.0 |
+| REG_SHADOW | halves each colour component | the DAC's real drop is not documented (LSPC, above) |
+| Protected and encrypted carts | refused | "Carts Durian refuses", above |
 
 ## Choices where the documentation is open
 
