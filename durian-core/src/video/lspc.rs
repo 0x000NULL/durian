@@ -565,6 +565,16 @@ mod tests {
         l.vram[0x8200 + 50] = 0; // free a slot
         l.render_line(10, &mut out, &c, &[]);
         assert_eq!(out[0], color_rgb(0x0100));
+        // a sprite shrunk to one pixel still costs its 16 (wiki "Sprites per line limit"): 96
+        // of them ahead in VRAM order still push the 97th out
+        let (mut l, c) = setup();
+        for i in 1..=96 {
+            sprite(&mut l, i, 300, 10, 1, 1, 0x0100);
+            l.vram[0x8000 + i] = 0x00FF; // hshrink 0
+        }
+        sprite(&mut l, 97, 0, 10, 1, 1, 0x0100);
+        l.render_line(10, &mut out, &c, &[]);
+        assert_eq!(out[0], color_rgb(0x000F), "the 97th is skipped behind 96 one-pixel sprites");
     }
 
     #[test]
