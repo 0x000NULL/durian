@@ -503,7 +503,7 @@ checksum = "75b325c5dbd37f80359721ad39aca5a29fb04c89279657cffdda8736d0c0b9d2"
 
 [[package]]
 name = "durian-core"
-version = "0.0.0"
+version = "1.0.0"
 dependencies = [
  "bincode",
  "serde",
@@ -511,7 +511,7 @@ dependencies = [
 
 [[package]]
 name = "durian-ffi"
-version = "0.0.0"
+version = "1.0.0"
 dependencies = [
  "durian-core",
  "durian-test",
@@ -522,7 +522,7 @@ dependencies = [
 
 [[package]]
 name = "durian-frontend"
-version = "0.0.0"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "basket-app",
@@ -544,7 +544,7 @@ dependencies = [
 
 [[package]]
 name = "durian-test"
-version = "0.0.0"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "clap",
