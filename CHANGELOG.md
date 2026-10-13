@@ -13,3 +13,7 @@ Durian's first public release.
 - The desktop player: a library, a pause panel, eight save-state slots plus resume, rewind,
   fast-forward, screenshots, and the arcade cabinet's settings (free play, coinage, demo sound).
 - durian-ffi for the Fruit Basket iOS and Android apps (CORE-ABI v1.4).
+
+Shipped on the site feed, recognised by launcher v1.4.0 (its `members` field claims Neo Geo zip
+sets), and in the apps: Android v0.6.0 and TestFlight 0.8.0 (build 20261013.0351), the first
+core on CORE-ABI v1.4.

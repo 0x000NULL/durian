@@ -40,8 +40,9 @@ fetches it.
 
 **How the launcher sees a set.** `scripts/site-data.py` writes each title's set name ("mslug")
 as its serial in compat.txt, lowercase, as in game_id. The launcher compares serials
-case-insensitively and falls back to the title for an unknown code. From the launcher's Durian
-icons release, a Neo Geo `.zip`'s code is its file stem. That code is used **only for compat
+case-insensitively and falls back to the title for an unknown code. From launcher v1.4.0, a
+Neo Geo `.zip`'s code is its file stem, and the launcher claims the zip for Durian by its
+members (ROM-FORMAT "The launcher's mapping"). That code is used **only for compat
 matching**: a renamed zip shows no compat status in the launcher, but it still plays. Durian
 identifies the set, and finds a clone's parent among the zips beside it, by CRC (e42f377, as
 CORE-ABI v1.4's `create_files`), so renamed sets and renamed parents both load. That is

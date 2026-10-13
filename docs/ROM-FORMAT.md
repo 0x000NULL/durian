@@ -2,8 +2,9 @@
 
 Status: **FINAL, 2026-10-12.** The proposal below was accepted, with
 the CC0 software list as a public dat description: MAME-style zip sets first, `.neo` alongside,
-one internal `Cart`, Durian's own test programs as `.neo`. Open until v1.0: how a Neo Geo set is
-told apart from another fruit's zipped cart (the last section).
+one internal `Cart`, Durian's own test programs as `.neo`. How a Neo Geo set is told apart
+from another fruit's zipped cart is closed too: launcher v1.4.0's `members` field (the last
+section).
 
 ## The short answer
 
@@ -136,9 +137,14 @@ system. Zips are inflated straight into the final buffers (one copy, no temp fil
   reads a matching file. A zip that matches no set and holds no P ROM is refused anyway ("no P
   ROM among the files").
 
-## The launcher's mapping: which zips are Durian's (recommended 2026-10-12)
+## The launcher's mapping: which zips are Durian's (CLOSED: live in launcher v1.4.0)
 
-**How the launcher works today** (from launcher `library.rs` `plays`): a feed
+**Decided and shipped (2026-10-13).** The recommendation below was accepted.
+Launcher v1.4.0 reads the feed's `members` field, and Durian's feed entry is live with
+`ext: [".neo"]`, `archives: [".zip"]` and the nine suffixes below. The launcher also takes a
+Neo Geo zip's code from its stem, for compat matching.
+
+**How the launcher worked before v1.4.0** (from launcher `library.rs` `plays`): a feed
 entry with `archives: [".zip"]` claims a zip when the name of one of its members (read from the
 central directory) ends with one of the fruit's `ext`, lowercased, plain `ends_with`. A Neo Geo
 set has no single game extension: its members are chips. `ext: [".neo"]` alone claims no MAME
@@ -172,19 +178,15 @@ parent is.
   named `*-p1.bin`. Durian would then refuse it with the reason (a zip that matches no set and
   holds no P ROM: "no P ROM among the files"). No fruit claims MAME arcade zips today.
 
-**Recommendation.** One small launcher change: an optional feed field read only for archives,
-for example `members: [".p1", ".m1", ".s1", ".c1", "-p1.bin", "-m1.bin", "-c1.bin", ".ep1",
+**The rule (shipped).** One small launcher change: an optional feed field read only for
+archives, `members: [".p1", ".m1", ".s1", ".c1", "-p1.bin", "-m1.bin", "-c1.bin", ".ep1",
 ".sp2"]`. A zip is claimed when one of its member names ends with a `members` suffix. Durian's
 entry keeps `ext: [".neo"]` and `archives: [".zip"]`. The suffixes must not go into `ext`
 itself: `ext` also claims loose files, so a folder of loose chips would show every `.p1` and
 `-p1.bin` as a game, which Durian cannot open alone.
 
-If the launcher cannot change before Durian's entry ships, the fallback is to put the same
-suffixes in `ext`. Loose chips then appear as games; opening one says which chips are missing.
-That is worse, but nothing breaks.
-
 A shipped name list (claim a zip whose central directory matches a set in Durian's CRC list) was
-considered and not recommended: it puts Durian's set database (about 3,700 CRCs) in the
+considered and rejected: it puts Durian's set database (about 3,700 CRCs) in the
 launcher, and it misses homebrew that is not in MAME's list.
 
 **Not covered by the mapping:** `pbobblenb`, and the split zips of `kof97pls` and `wh2h`. They
@@ -192,5 +194,5 @@ still play from Durian's own window: its library lists every `.zip` in its folde
 `neogeo` and `aes`) and identifies the set by CRC when it opens. In the launcher, they stay
 unclaimed. A clone zip is claimed like any other zip, and its parent zip shows as its own game.
 
-The launcher's "code = zip stem" for compat matching is a launcher TODO for its icons release
-(COMPAT "How the launcher sees a set").
+The launcher's "code = zip stem" for compat matching shipped in v1.4.0 too (COMPAT "How the
+launcher sees a set").
