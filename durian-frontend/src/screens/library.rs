@@ -5,8 +5,9 @@
 //! slot: a dashed outline showing the code of the game last played. Right: the television
 //! (`assets/drawings/tv-library.svg`) with the selected game's case standing behind it and the
 //! game's 4:3 picture on its screen at 1x, then title, details and the buttons. A case's code is
-//! the cart's NGH number (`NGH-0201`, from its header); its label says `NEO`. The art is still
-//! Fig's (the PS1 jewel cases and television): Neo Geo drawings are owed (PROGRESS).
+//! the cart's NGH number (`NGH-0201`, from its header); its label says `NEO`. Each game is drawn
+//! as a Neo Geo cartridge (Coconut's shell: a dark body, a ribbed grip, the label, the connector
+//! end); the television is the drawing every fruit shares.
 //!
 //! Driven like every screen: `update(&input, &library)` then `render(&mut canvas, &library)`.
 //! Layout is recomputed on every render and remembered (cell rectangles, columns, buttons) so
@@ -794,7 +795,7 @@ impl LibraryScreen {
 
         // art strips for the cells in view
         let entries = lib.entries();
-        let strip_h = (comp::CART_H - 2.0 * comp::CART_LABEL_INSET[2]) as usize;
+        let strip_h = cart_label_h();
         let empty = empty_state(lib);
         let n = if empty.is_some() { g.rows * g.cols } else { grid.len() };
         let mut visible: Vec<usize> = Vec::new();
@@ -993,9 +994,9 @@ impl LibraryScreen {
         };
         widgets::detail_row(cv, sx, y, col, "GAMES", &games, true, pal);
         y += pitch;
-        widgets::detail_row(cv, sx, y, col, "CARTS", "MAME-style .zip sets (with the parent's zip), .neo.", false, pal);
+        widgets::detail_row(cv, sx, y, col, "CARTS", "MAME-style .zip sets (parent beside), .neo.", false, pal);
         y += pitch;
-        widgets::detail_row(cv, sx, y, col, "SAVES", "Card and backup RAM per game, in Durian's folder.", false, pal);
+        widgets::detail_row(cv, sx, y, col, "SAVES", "Card and backup RAM, one file a game.", false, pal);
         y += pitch + if tight { 6.0 } else { 15.0 };
 
         // the buttons
@@ -1021,7 +1022,7 @@ fn empty_hint(empty: Empty, folder: &str) -> String {
     match empty {
         Empty::NoFolder => "ADD A FOLDER IN SETTINGS".to_string(),
         Empty::Scanning => "LOOKING FOR GAMES…".to_string(),
-        Empty::NoGames => format!("PUT .CUE FILES IN {folder}"),
+        Empty::NoGames => format!("PUT .ZIP SETS IN {folder}"),
     }
 }
 
@@ -1057,11 +1058,10 @@ fn draw_brand_screen(cv: &mut Canvas, x: f32, y: f32, empty: Empty, pal: &Palett
 /// Where the empty screen puts the 3x mark (48 px, centred across).
 const BRAND_MARK: (i32, i32) = (104, 44);
 
-/// The Durian case standing behind the television: a jewel case with the mark and the wordmark on
-/// its insert.
+/// The Durian cartridge standing behind the television: the mark and the wordmark on its label.
 fn draw_brand_case(cv: &mut Canvas, r: Rect, pal: &Palette) {
-    draw_jewel(cv, r);
-    let lab = Rect::new(r.x + HINGE_W + 6.0, r.y + 8.0, r.w - HINGE_W - 12.0, 52.0);
+    draw_cart(cv, r);
+    let lab = cart_label(r);
     cv.round_rect(lab.x, lab.y, lab.w, lab.h, [comp::CART_LABEL_RADIUS; 4], object::CART_SHELL_HIGHLIGHT);
     let st = Style::display(14.0).color(pal.fg);
     let tw = cv.fonts.measure(&st, brand::WORDMARK);
@@ -1161,35 +1161,65 @@ fn draw_slot(cv: &mut Canvas, cell: Rect, code: Option<&str>, selected: bool, pa
     }
 }
 
-/// Width of a jewel case's hinge, the spine on its left.
-const HINGE_W: f32 = 9.0;
+// A Neo Geo cartridge seen from its label face (Coconut's drawing): a dark plastic shell with a
+// ribbed grip along the top, the label below it, and the narrower connector end at the bottom,
+// the end that goes into the slot.
+const CART_PLASTIC: Rgb = [0x3A, 0x37, 0x34];
+const CART_PLASTIC_EDGE: Rgb = [0x57, 0x52, 0x4C];
+const CART_PLASTIC_DARK: Rgb = [0x2A, 0x28, 0x25];
+const CART_RIB_LIGHT: Rgb = [0x4A, 0x46, 0x41];
+const CART_DOOR_LINE: Rgb = [0x1A, 0x19, 0x17];
+/// The ribbed grip band at the top of the shell.
+const CART_GRIP_H: f32 = 12.0;
+/// The connector end: its height and how far each side is stepped in from the shell.
+const CART_PLUG_H: f32 = 13.0;
+const CART_PLUG_INSET: f32 = 16.0;
+/// The label's margins: the sides, below the grip, above the connector end.
+const CART_LABEL_SIDE: f32 = 7.0;
+const CART_LABEL_TOP: f32 = 17.0;
+const CART_LABEL_BOTTOM: f32 = 5.0;
 
-/// A jewel case at `r`: the clear shell, its hinge with two ridges, a highlight along the top.
-fn draw_jewel(cv: &mut Canvas, r: Rect) {
-    cv.round_rect(r.x, r.y, r.w, r.h, [3.0; 4], object::CART_SHELL);
-    cv.fill_rect(r.x + 4.0, r.y, r.w - 8.0, 1.5, object::CART_SHELL_HIGHLIGHT);
-    cv.fill_rect(r.x, r.y + 3.0, HINGE_W, r.h - 6.0, object::CART_SHELL_SHADOW);
-    for k in [0.25, 0.75] {
-        let y = r.y + r.h * k;
-        cv.fill_rect(r.x + 2.0, y - 6.0, HINGE_W - 4.0, 12.0, object::CART_GRIP_A);
-        cv.fill_rect(r.x + 2.0, y - 1.0, HINGE_W - 4.0, 2.0, object::CART_GRIP_B);
+/// The label of a cartridge drawn at `r`.
+fn cart_label(r: Rect) -> Rect {
+    let y = r.y + CART_LABEL_TOP;
+    Rect::new(r.x + CART_LABEL_SIDE, y, r.w - 2.0 * CART_LABEL_SIDE, r.y + r.h - CART_PLUG_H - CART_LABEL_BOTTOM - y)
+}
+
+/// The rows of a cartridge's label (the art strip's height).
+fn cart_label_h() -> usize {
+    cart_label(Rect::new(0.0, 0.0, comp::CART_W, comp::CART_H)).h as usize
+}
+
+/// A cartridge's shell at `r`: the body with a highlight along its top edge, the grip's ribs,
+/// and the connector end with the line of its edge.
+fn draw_cart(cv: &mut Canvas, r: Rect) {
+    let body_h = r.h - CART_PLUG_H;
+    let plug = Rect::new(r.x + CART_PLUG_INSET, r.y + body_h - 2.0, r.w - 2.0 * CART_PLUG_INSET, CART_PLUG_H + 2.0);
+    cv.round_rect(plug.x, plug.y, plug.w, plug.h, [0.0, 0.0, 3.0, 3.0], CART_PLASTIC_DARK);
+    cv.fill_rect(plug.x + 6.0, plug.y + plug.h - 5.0, plug.w - 12.0, 1.0, CART_DOOR_LINE);
+    cv.round_rect(r.x, r.y, r.w, body_h, [4.0; 4], CART_PLASTIC);
+    cv.fill_rect(r.x + 4.0, r.y, r.w - 8.0, 1.5, CART_PLASTIC_EDGE);
+    let mut y = r.y + 4.0;
+    while y + 2.0 <= r.y + 3.0 + CART_GRIP_H {
+        cv.fill_rect(r.x + 6.0, y, r.w - 12.0, 1.0, CART_PLASTIC_DARK);
+        cv.fill_rect(r.x + 6.0, y + 1.0, r.w - 12.0, 1.0, CART_RIB_LIGHT);
+        y += 3.0;
     }
+    cv.fill_rect(r.x + 3.0, r.y + body_h - 2.0, r.w - 6.0, 2.0, CART_PLASTIC_DARK);
 }
 
 /// One game's case at `r` (already lifted); `system` is the label's `NEO`.
 #[allow(clippy::too_many_arguments)]
 fn draw_case(cv: &mut Canvas, r: Rect, e: &LibraryEntry, system: &str, strip: Option<&[u8]>, selected: bool, lifted: f32, pal: &Palette) {
     let shadow = mix(object::FOAM, [0, 0, 0], 0.55);
-    cv.round_rect(r.x, r.y + 3.0 + lifted, r.w, r.h, [3.0; 4], shadow);
-    draw_jewel(cv, r);
-    cv.fill_rect(r.x + 3.0, r.y + r.h - 2.0, r.w - 6.0, 2.0, object::CART_SHELL_SHADOW);
+    cv.round_rect(r.x, r.y + 3.0 + lifted, r.w, r.h - CART_PLUG_H, [4.0; 4], shadow);
+    draw_cart(cv, r);
     if selected {
-        cv.stroke_round_rect(r.x - 1.0, r.y - 1.0, r.w + 2.0, r.h + 2.0, [4.0; 4], 2.0, pal.spot);
+        cv.stroke_round_rect(r.x - 1.0, r.y - 1.0, r.w + 2.0, r.h - CART_PLUG_H + 2.0, [5.0; 4], 2.0, pal.spot);
     }
 
-    // the insert: the art strip and the label, inside the clear front
-    let ins = comp::CART_LABEL_INSET;
-    let lab = Rect::new(r.x + HINGE_W + 3.0, r.y + ins[2], r.w - HINGE_W - 3.0 - ins[1] + 3.0, r.h - 2.0 * ins[2]);
+    // the label: the art strip and the title
+    let lab = cart_label(r);
     let (bg, ink) = if e.unreadable.is_some() { GREY_LABEL } else { label_for(&e.code) };
     cv.round_rect(lab.x, lab.y, lab.w, lab.h, [comp::CART_LABEL_RADIUS; 4], bg);
 
@@ -1245,9 +1275,9 @@ fn draw_case(cv: &mut Canvas, r: Rect, e: &LibraryEntry, system: &str, strip: Op
 /// The game's case standing behind the television: only its top shows above the set.
 fn draw_inserted_case(cv: &mut Canvas, r: Rect, e: &LibraryEntry, pal: &Palette) {
     let _ = pal;
-    draw_jewel(cv, r);
+    draw_cart(cv, r);
     let (bg, ink) = if e.unreadable.is_some() { GREY_LABEL } else { label_for(&e.code) };
-    let lab = Rect::new(r.x + HINGE_W + 6.0, r.y + 8.0, r.w - HINGE_W - 12.0, 52.0);
+    let lab = cart_label(r);
     cv.round_rect(lab.x, lab.y, lab.w, lab.h, [comp::CART_LABEL_RADIUS; 4], bg);
     let text = if e.unreadable.is_some() { e.file_name() } else { crate::glue::display_name(e).0 };
     let st = Style::display(16.0).color(ink);
@@ -1602,25 +1632,28 @@ mod tests {
     /// (title = set name; `glue::display_name` shows the set's title), three with pictures.
     pub fn sample_library() -> Library {
         let dir = PathBuf::from("Games");
+        // the exit sets with their zips' own sizes (the library shows the file's length)
         let list = [
-            ("mslug", "NGH-0201"),
-            ("samsho2", "NGH-0063"),
-            ("kof96", "NGH-0214"),
-            ("blazstar", "NGH-0239"),
-            ("pbobblen", "NGH-0083"),
-            ("tophuntr", "NGH-0046"),
+            ("mslug", "NGH-0201", 13_165_412),
+            ("samsho2", "NGH-0063", 14_482_574),
+            ("kof96", "NGH-0214", 23_568_360),
+            ("blazstar", "NGH-0239", 21_596_277),
+            ("pbobblen", "NGH-0083", 3_671_493),
+            ("tophuntr", "NGH-0046", 6_958_558),
         ];
         let mut entries: Vec<LibraryEntry> = list
             .iter()
-            .map(|(t, c)| {
+            .map(|&(t, c, len)| {
                 let mut e = entry(&dir, t, c);
                 e.subtitle = String::new();
+                e.rom_len = len;
                 e.path = dir.join(format!("{t}.zip"));
                 e
             })
             .collect();
         let mut bad = entry(&dir, "broken", "");
         bad.path = dir.join("broken.zip");
+        bad.subtitle = String::new();
         bad.unreadable = Some("broken.zip: 201-p1.p1 missing (CRC 6E9FA14C)".into());
         entries.push(bad);
         let mut lib = Library::from_entries(vec![dir], entries);
@@ -1638,7 +1671,7 @@ mod tests {
         lib
     }
 
-    /// Review renders of the library: two window sizes, an unreadable disc, the empty library. PNGs in
+    /// Review renders of the library: two window sizes, an unreadable set, the empty library. PNGs in
     /// `target/ui-renders/`; each must not be blank.
     #[test]
     fn library_renders() {
@@ -1651,7 +1684,7 @@ mod tests {
             crate::render_tests::save_and_check(name, &cv);
         }
         let mut cv = Canvas::new(1280, 800, Fonts::new());
-        s.select(&PathBuf::from("Games").join("Broken Download (USA).cue"));
+        s.select(&PathBuf::from("Games").join("broken.zip"));
         s.update(&UiInput::default(), &lib);
         s.render(&mut cv, &lib);
         crate::render_tests::save_and_check("01-library-unreadable", &cv);
