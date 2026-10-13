@@ -86,13 +86,13 @@ runs. Each of those has its own test program or unit test (`tests/roms/howto`, `
 ## Carts Durian refuses (M7 report: protection and encryption)
 
 From the set database (MAME's CC0 software list, 307 sets with clones and bootlegs; Durian's own
-two test sets left out). `SetEntry::unsupported` refuses a set by its slot feature or by an
-`audiocrypt`/`mcu` area, with a message naming the hardware. Nothing is guessed: a refused set
+two test sets left out). `SetEntry::unsupported` refuses a set by its slot feature, by an
+`audiocrypt`/`mcu` area or by a chip layout it does not handle (`load32_*`), with a message naming the hardware. Nothing is guessed: a refused set
 never runs half-decrypted.
 
 | Kind | Sets | Parents (examples) | What it is |
 |---|---:|---|---|
-| none (plain) | 221 | the six exit titles, nam1975 ... | plain carts: Durian runs them |
+| none (plain) | 212 | the six exit titles, nam1975 ... | plain carts: Durian runs them |
 | `boot_*` | 28 | sbp, and bootlegs of others | bootleg boards' own scrambling |
 | `cmc42_*` | 10 | zupapa, ganryu, s1945p, preisle2, bangbead, nitd, sengoku3 | NEO-CMC42: the C and S ROMs encrypted |
 | `cmc50_*` | 5 | kof2001, jockeygp | NEO-CMC50: as CMC42, plus an encrypted M1 |
@@ -102,8 +102,9 @@ never runs half-decrypted.
 | `pvc_*` | 5 | mslug5, svc, kof2003 | NEO-PVC: P banking and protection, plus CMC50 and PCM2 |
 | `rom_*` | 7 | fatfury2, ssideki, kof98, mslugx | a protection device on an otherwise plain cart (KOF '98's PROGSF1 board unscrambles and overlays the P1 ROM through a CPLD: the wiki's KOF '98 page) |
 | `mcu` area | 4 | ridhero, lbowling, trally | a protection microcontroller |
+| `load32_byte` chips | 9 | alpham2p, burningfp, gpilotsp, kotm2p, lresortp, stakwindev, viewpoinp | prototype boards whose C chips interleave four ways (32-bit), a layout the assembler does not handle |
 
-**86 of 307 sets are refused, by design, until after v1.0.** The wiki has pages for NEO-CMC,
+**95 of 307 sets are refused, by design, until after v1.0.** The wiki has pages for NEO-CMC,
 NEO-SMA, NEO-PVC and NEO-PCM2 ("Copy protection" links them), so the documentation is there.
 They are post-v1.0 because each is a decryption or protection model of its own, and the plan
 puts them there. A `.neo` made by NeoBuilder stores a CMC or PCM2 cart already decrypted

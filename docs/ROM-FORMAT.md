@@ -136,21 +136,61 @@ system. Zips are inflated straight into the final buffers (one copy, no temp fil
   reads a matching file. A zip that matches no set and holds no P ROM is refused anyway ("no P
   ROM among the files").
 
-## Open: `.zip` and the launcher's `archives` (before v1.0)
+## The launcher's mapping: which zips are Durian's (recommended 2026-10-12)
 
-The launcher hands a fruit an archive when a file inside it has one of the fruit's `ext`
-(LAUNCHER-CONTRACT "Archives"). A Neo Geo set has no single game extension: its members are
-chips (`.p1 .sp2 .ep1 .s1 .m1 .v1 .c1` ...). How Durian can be told apart, best first:
+**How the launcher works today** (from launcher `library.rs` `plays`): a feed
+entry with `archives: [".zip"]` claims a zip when the name of one of its members (read from the
+central directory) ends with one of the fruit's `ext`, lowercased, plain `ends_with`. A Neo Geo
+set has no single game extension: its members are chips. `ext: [".neo"]` alone claims no MAME
+set, and `.zip` in `ext` would claim every system's zips.
 
-1. **By member names (recommended).** Durian's `LAUNCHER` lists `archives .zip` and `ext .neo`,
-   plus a new key, say `members .p1 .sp2 .ep1`, that claims a zip holding a P-ROM chip. No other
-   fruit's cart is named like that, and a loose `.p1` is never offered as a game. This needs one
-   launcher change: a key read only for archives.
-2. **By folder.** Zips in Durian's own `games/` folder go to Durian; zips in extra folders
-   follow the existing rule. This needs no launcher change, but a Neo Geo set in a mixed folder is
-   missed.
-3. **By the set database.** The launcher would need Durian's CRC list. That is too heavy for the
-   launcher, and it does not cover homebrew.
+**Measured** over the set database (MAME's CC0 software list, `setdb.txt`): the 212 sets Durian
+plays, plus `durianhello` and `durianhelloc`. Each set is checked twice: as a full zip (every
+chip: RomM's non-merged sets) and, for the 66 clones, as a split zip (only the chips whose CRC
+is not in the parent's). A merged zip holds its parent's chips, so it is covered whenever the
+parent is.
 
-Durian itself needs no hint: it identifies a set by its CRCs (`SetDb::identify`) and says why it
-refuses one that is not a game.
+| Member suffixes | Full sets (214) | Split clones (66) |
+|---|---:|---:|
+| `.p1 .m1 .s1 .c1` | 183 | 40 |
+| plus `-p1.bin -m1.bin -c1.bin` | 213 | 56 |
+| **plus `.ep1 .sp2` (recommended)** | **213** | **63** |
+
+- The `-*.bin` suffixes cover the modern releases that name every chip `<game>-p1.bin`
+  (Bad Dudes, Double Dragon, Eye of the Typhoon, Gladmort, Neotris, Violent Vengeance and the
+  like): 30 full sets.
+- `.ep1` and `.sp2` cover split clones that hold only their own EPROM P chips (aof2a, fatfurspa,
+  kof95a, kof96a, rbff1a; fightfeva and samshoh hold a `.sp2`).
+- Not covered: `pbobblenb`, a bootleg whose chips are named `u7`, `um1` and so on (full and
+  split), and the split zips of `kof97pls` (`kf97-p1p.bin`) and `wh2h` (`057-pg1.p`). Their full
+  zips are covered. That is 1 full set and 3 split clones of 280 zips.
+- **No BIOS member matches** (`sp-s2.sp1`, `sfix.sfix`, `sm1.sm1`, `000-lo.lo`: the closest,
+  `.sp1`, is not `.sp2`). So `neogeo.zip` is never offered as a game. Durian refuses it anyway
+  (`is_bios_set`, by name and by CRC).
+- **Other systems.** No other fruit's dumps are named like Neo Geo chips (`.p1`, `.m1`, `.s1`,
+  `.c1`, `.ep1`, `.sp2`, `-p1.bin`). The risk is a MAME arcade zip of another board with chips
+  named `*-p1.bin`. Durian would then refuse it with the reason (a zip that matches no set and
+  holds no P ROM: "no P ROM among the files"). No fruit claims MAME arcade zips today.
+
+**Recommendation.** One small launcher change: an optional feed field read only for archives,
+for example `members: [".p1", ".m1", ".s1", ".c1", "-p1.bin", "-m1.bin", "-c1.bin", ".ep1",
+".sp2"]`. A zip is claimed when one of its member names ends with a `members` suffix. Durian's
+entry keeps `ext: [".neo"]` and `archives: [".zip"]`. The suffixes must not go into `ext`
+itself: `ext` also claims loose files, so a folder of loose chips would show every `.p1` and
+`-p1.bin` as a game, which Durian cannot open alone.
+
+If the launcher cannot change before Durian's entry ships, the fallback is to put the same
+suffixes in `ext`. Loose chips then appear as games; opening one says which chips are missing.
+That is worse, but nothing breaks.
+
+A shipped name list (claim a zip whose central directory matches a set in Durian's CRC list) was
+considered and not recommended: it puts Durian's set database (about 3,700 CRCs) in the
+launcher, and it misses homebrew that is not in MAME's list.
+
+**Not covered by the mapping:** `pbobblenb`, and the split zips of `kof97pls` and `wh2h`. They
+still play from Durian's own window: its library lists every `.zip` in its folders (except
+`neogeo` and `aes`) and identifies the set by CRC when it opens. In the launcher, they stay
+unclaimed. A clone zip is claimed like any other zip, and its parent zip shows as its own game.
+
+The launcher's "code = zip stem" for compat matching is a launcher TODO for its icons release
+(COMPAT "How the launcher sees a set").
