@@ -38,8 +38,8 @@ pub const WATCHDOG_FRAMES: u32 = 8;
 
 /// The layout version of [`NeoGeo::save_state`]: the frontend's slots and durian-ffi's states
 /// carry it, and refuse another. 2: the YM2610 carries the FM core (M4); 3: the RTC (M5);
-/// 4: BIOS screens; 5: cab settings.
-pub const STATE_VERSION: u32 = 5;
+/// 4: BIOS screens; 5: cab settings; 6: the timer on the 68000 clock (M7).
+pub const STATE_VERSION: u32 = 6;
 
 /// The save file's size ([`NeoGeo::nvram`]): the memory card, then the backup RAM.
 pub const NVRAM_SIZE: usize = board::CARD_SIZE + 0x10000;
@@ -162,6 +162,8 @@ impl NeoGeo {
     /// Runs the 68000 until the board's clock reaches `end`, answering HLE trampolines.
     fn run_cpu(&mut self, end: u64) {
         while self.board.clock < end {
+            // the timer IRQ at its pixel (wiki "Timer interrupt"), before the next instruction
+            self.board.lspc.run_timer_to(self.board.clock);
             let ipl = self.board.lspc.irq_level();
             self.cpu.ipl = ipl;
             let pc = self.cpu.instruction_pc();
@@ -194,7 +196,7 @@ impl NeoGeo {
         for line in 0..lspc::LINES {
             self.board.lspc.line = line;
             if line == lspc::VBLANK_LINE {
-                self.board.lspc.vblank();
+                self.board.lspc.vblank(start + line as u64 * CPU_CLOCKS_PER_LINE);
                 self.board.watchdog += 1;
                 if self.board.watchdog > WATCHDOG_FRAMES {
                     self.watchdog_resets += 1;
@@ -202,7 +204,6 @@ impl NeoGeo {
                 }
             }
             self.run_cpu(start + (line as u64 + 1) * CPU_CLOCKS_PER_LINE);
-            self.board.lspc.run_timer(lspc::LINE_PIXELS as u64);
             let Board { sound, cart, .. } = &mut self.board;
             let vb = if cart.v2.is_empty() { &cart.v1 } else { &cart.v2 };
             sound.run(Z80_T_PER_LINE, &cart.m, &cart.v1, vb, &mut self.audio);

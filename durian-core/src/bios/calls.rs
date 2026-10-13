@@ -28,7 +28,7 @@ fn to_bcd(v: u32) -> u8 {
 /// The boot's hardware setup: interrupts acknowledged, auto-animation every 64 frames, palette
 /// bank 0, no shadow, the BIOS's vectors and SFIX, backup RAM locked, work RAM cleared.
 pub fn init_hardware(b: &mut Board) {
-    b.lspc.write(0xC, 7);
+    b.lspc.write(0xC, 7, b.clock);
     b.lspc.mode = 0x4000;
     b.lspc.pal_bank = 0;
     b.lspc.shadow = false;

@@ -105,6 +105,18 @@ fn rtc_passes_its_checks() {
     assert_eq!(ng.watchdog_resets, 0);
 }
 
+/// timer (tests/roms/timer): the timer IRQ at its pixel (M7). A frame-start reload of 106
+/// lines + 40 pixels interrupts in line $152; a repeat of 768 pixels, two lines apart. A model
+/// that counts the timer a line at a time interrupts lines late.
+#[test]
+fn timer_interrupts_at_its_pixel() {
+    let ng = durian_test::run(&durian_test::workspace().join("tests/roms/bin/timer.neo"), 120).unwrap();
+    let log = ng.guest_log().expect("timer wrote its log");
+    assert!(log.contains("timer: 152 154 156 158 15A 15C"), "{log}");
+    assert!(log.contains("timer: 2/2 passed"), "{log}");
+    assert_eq!(ng.watchdog_resets, 0);
+}
+
 /// dips (tests/roms/dips): the soft DIPs its header describes, as the system ROM gives them. On
 /// an MVS the defaults on the first boot, then values changed in the backup RAM (a settings
 /// menu's edit) after a reboot from the save file; an out-of-range value reads as its default;

@@ -63,6 +63,10 @@ const HSHRINK: [u16; 16] = {
     out
 };
 
+/// 68000 cycles in one pixel clock: the timer counts 6 MHz pixels (wiki "Timer interrupt"), the
+/// 68000 runs at 12 MHz.
+pub const CYCLES_PER_PIXEL: u64 = 2;
+
 /// No sprite pixel in the line buffer (the backdrop shows).
 const EMPTY: u16 = 0xFFFF;
 
@@ -75,8 +79,10 @@ pub struct Lspc {
     /// The last value written to REG_LSPCMODE.
     pub mode: u16,
     pub timer_reload: u32,
-    /// Pixels left until the timer reaches 0 (its value + 1); `None` while stopped.
-    pub timer: Option<u64>,
+    /// The 68000 clock at which the timer reaches 0 (its value + 1 pixels after its reload);
+    /// `None` while stopped. The machine checks it before every instruction, so the IRQ comes
+    /// at its pixel, mid-line.
+    pub timer_due: Option<u64>,
     pub anim_timer: u8,
     pub anim_counter: u8,
     /// REG_IRQACK-ordered pending bits.
@@ -131,7 +137,7 @@ impl Lspc {
             modulo: 0,
             mode: 0,
             timer_reload: 0,
-            timer: None,
+            timer_due: None,
             anim_timer: 0,
             anim_counter: 0,
             irq: 0,
@@ -181,8 +187,13 @@ impl Lspc {
         }
     }
 
-    /// A word write to $3C0000 + `reg`.
-    pub fn write(&mut self, reg: u32, v: u16) {
+    /// The timer's period in 68000 cycles: its reload value + 1 pixels.
+    fn timer_period(&self) -> u64 {
+        (self.timer_reload as u64 + 1) * CYCLES_PER_PIXEL
+    }
+
+    /// A word write to $3C0000 + `reg` at 68000 clock `now`.
+    pub fn write(&mut self, reg: u32, v: u16, now: u64) {
         match reg & 0xE {
             0x0 => self.addr = v,
             0x2 => {
@@ -196,7 +207,7 @@ impl Lspc {
             0xA => {
                 self.timer_reload = (self.timer_reload & 0xFFFF_0000) | v as u32;
                 if self.mode & 0x20 != 0 {
-                    self.timer = Some(self.timer_reload as u64 + 1);
+                    self.timer_due = Some(now + self.timer_period());
                 }
             }
             0xC => self.irq &= !(v as u8 & 7),
@@ -228,31 +239,27 @@ impl Lspc {
         }
     }
 
-    /// Runs the timer for `pixels` pixel clocks; raises the timer IRQ when it reaches 0.
-    pub fn run_timer(&mut self, mut pixels: u64) {
-        while let Some(left) = self.timer {
-            if pixels < left {
-                self.timer = Some(left - pixels);
+    /// Runs the timer up to 68000 clock `now`: each time it reaches 0 it raises the timer IRQ
+    /// (when enabled) and reloads in repeat mode, else stops.
+    pub fn run_timer_to(&mut self, now: u64) {
+        while let Some(due) = self.timer_due {
+            if due > now {
                 return;
             }
-            pixels -= left;
             if self.mode & 0x10 != 0 {
                 self.irq |= IRQ_TIMER;
             }
-            if self.mode & 0x80 != 0 {
-                self.timer = Some(self.timer_reload as u64 + 1);
-            } else {
-                self.timer = None;
-            }
+            self.timer_due = if self.mode & 0x80 != 0 { Some(due + self.timer_period()) } else { None };
         }
     }
 
     /// The start of VBlank (the bottom border): the VBlank IRQ, the frame-start timer reload and
     /// the auto-animation tick.
-    pub fn vblank(&mut self) {
+    /// `now` is the line's start on the 68000 clock.
+    pub fn vblank(&mut self, now: u64) {
         self.irq |= IRQ_VBLANK;
         if self.mode & 0x40 != 0 {
-            self.timer = Some(self.timer_reload as u64 + 1);
+            self.timer_due = Some(now + self.timer_period());
         }
         if self.anim_timer == 0 {
             self.anim_timer = (self.mode >> 8) as u8;
@@ -544,16 +551,16 @@ mod tests {
     #[test]
     fn vram_ports_and_modulo_zone() {
         let mut l = Lspc::new();
-        l.write(0, 0x7FFF);
-        l.write(4, 1);
-        l.write(2, 0xAAAA);
-        l.write(2, 0xBBBB);
+        l.write(0, 0x7FFF, 0);
+        l.write(4, 1, 0);
+        l.write(2, 0xAAAA, 0);
+        l.write(2, 0xBBBB, 0);
         assert_eq!(l.vram[0x7FFF], 0xAAAA);
         assert_eq!(l.vram[0x0000], 0xBBBB, "the modulo wraps within the slow zone");
-        l.write(0, 0x8000);
-        l.write(2, 0x1234);
+        l.write(0, 0x8000, 0);
+        l.write(2, 0x1234, 0);
         assert_eq!(l.read(2), 0x0000, "address moved on");
-        l.write(0, 0x8800);
+        l.write(0, 0x8800, 0);
         assert_eq!(l.read(0), 0x1234, "the fast zone mirrors every 2K words");
     }
 
@@ -561,21 +568,31 @@ mod tests {
     fn timer_modes_and_irq_ack() {
         let mut l = Lspc::new();
         l.mode = 0x10 | 0x20 | 0x80; // enable, reload on write, repeat
-        l.write(0x8, 0);
-        l.write(0xA, 383); // one line
-        l.run_timer(383);
+        l.write(0x8, 0, 0);
+        l.write(0xA, 383, 1000); // one line: 384 pixels, 768 cycles from now
+        l.run_timer_to(1000 + 767);
         assert_eq!(l.irq, 0);
-        l.run_timer(1);
-        assert_eq!(l.irq, IRQ_TIMER);
+        l.run_timer_to(1000 + 768);
+        assert_eq!(l.irq, IRQ_TIMER, "at its pixel");
         assert_eq!(l.irq_level(), 2);
-        l.write(0xC, 2);
+        l.write(0xC, 2, 1800);
         assert_eq!(l.irq, 0);
-        l.run_timer(384);
-        assert_eq!(l.irq, IRQ_TIMER, "repeat mode reloads");
-        l.vblank();
+        l.run_timer_to(1000 + 2 * 768);
+        assert_eq!(l.irq, IRQ_TIMER, "repeat mode reloads from the expiry, not from the ack");
+        l.vblank(2000);
         assert_eq!(l.irq_level(), 2, "timer outranks VBlank");
-        l.write(0xC, 7);
+        l.write(0xC, 7, 2000);
         assert_eq!(l.irq_level(), 0);
+        // one-shot: no reload
+        l.mode = 0x10 | 0x20;
+        l.write(0xA, 9, 5000);
+        l.run_timer_to(6000);
+        assert_eq!((l.irq, l.timer_due), (IRQ_TIMER, None));
+        // frame-start reload at VBlank
+        l.write(0xC, 7, 6000);
+        l.mode = 0x10 | 0x40;
+        l.vblank(10_000);
+        assert_eq!(l.timer_due, Some(10_000 + 20));
     }
 
     #[test]
@@ -584,7 +601,7 @@ mod tests {
         l.mode = 0x0200; // tick every 3 frames
         let mut counts = Vec::new();
         for _ in 0..7 {
-            l.vblank();
+            l.vblank(0);
             counts.push(l.anim_counter);
         }
         assert_eq!(counts, [1, 1, 1, 2, 2, 2, 3]);

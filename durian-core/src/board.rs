@@ -281,7 +281,7 @@ impl Board {
         let a = addr & 0xFF_FFFE;
         match a >> 20 {
             0x2 => self.set_p_bank(v as usize),
-            0x3 if (a & 0xFF0000) == 0x3C0000 => self.lspc.write(a & 0xF, v),
+            0x3 if (a & 0xFF0000) == 0x3C0000 => self.lspc.write(a & 0xF, v, self.clock),
             0x3 => {
                 self.io_write8(a, (v >> 8) as u8);
                 self.io_write8(a | 1, v as u8);
@@ -333,7 +333,7 @@ impl Board {
             0x3C0000
                 // LSPC byte writes: even addresses only, the byte in both halves
                 if a & 1 == 0 => {
-                    self.lspc.write(a & 0xE, (v as u16) << 8 | v as u16);
+                    self.lspc.write(a & 0xE, (v as u16) << 8 | v as u16, self.clock);
                 }
             _ => {}
         }

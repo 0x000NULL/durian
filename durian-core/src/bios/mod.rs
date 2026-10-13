@@ -261,7 +261,7 @@ impl Hle {
             SYSTEM_RETURN => self.system_return(cpu, b),
             SYSTEM_INT1 => self.system_int1(cpu, b),
             SYSTEM_INT2 => {
-                b.lspc.write(0xC, 2);
+                b.lspc.write(0xC, 2, b.clock);
                 b.lspc.mode = (b.lspc.mode & 0x00FF) | 0x4000;
             }
             SYSTEM_IO => self.system_io(cpu, b),
@@ -300,8 +300,8 @@ impl Hle {
             MESS_OUT => calls::mess_out(b),
             CONTROLLER_SETUP => calls::controller_setup(b),
             VBLANK => self.bios_vblank(cpu, b),
-            TIMER => b.lspc.write(0xC, 2),
-            IRQ3 => b.lspc.write(0xC, 1),
+            TIMER => b.lspc.write(0xC, 2, b.clock),
+            IRQ3 => b.lspc.write(0xC, 1, b.clock),
             EXCEPTION => {
                 if self.crashed.is_none() {
                     self.crashed = Some(cpu.pc);
@@ -377,7 +377,7 @@ impl Hle {
 
     /// The system-mode VBlank: acknowledge, MESS_OUT, SYSTEM_IO.
     fn system_int1(&mut self, cpu: &mut M68k, b: &mut Board) {
-        b.lspc.write(0xC, 4);
+        b.lspc.write(0xC, 4, b.clock);
         b.watchdog = 0;
         let c = b.read8(ram::INT1_FRAME_COUNTER);
         b.write8(ram::INT1_FRAME_COUNTER, c.wrapping_add(1));
@@ -391,7 +391,7 @@ impl Hle {
 
     /// The BIOS's own VBlank (while its vector table is in): acknowledge and kick.
     fn bios_vblank(&mut self, _cpu: &mut M68k, b: &mut Board) {
-        b.lspc.write(0xC, 4);
+        b.lspc.write(0xC, 4, b.clock);
         b.watchdog = 0;
     }
 

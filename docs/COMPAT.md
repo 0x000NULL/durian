@@ -131,7 +131,15 @@ Exposures), so whether they may be used is a question for before that work.
   shrinking" behaviour of 33 is not modelled yet.
 - **REG_SHADOW** halves each component; the DAC's real drop is not documented.
 - **VBlank** is raised at the bottom border's first line (counter $1F0). The frame-start timer
-  reload (REG_LSPCMODE bit 6) and the auto-animation tick happen there too.
+  reload (REG_LSPCMODE bit 6) and the auto-animation tick happen there too. A Durian line starts
+  at the beginning of its horizontal blanking, where the wiki puts the frame-start reload.
+- **The timer counts pixels on the 68000's clock (M7).** One pixel is 2 cycles at 12 MHz. Each
+  reload sets the clock at which the counter reaches 0 (value + 1 pixels later), and the machine
+  checks it before every instruction, so IRQ2 comes at its pixel, mid-line. A repeat reloads from
+  the expiry, not from the acknowledge. Until M7 the timer ran a line at a time, so every IRQ came
+  up to a line late. Gate: `tests/roms/timer`, the wiki's Neo Turf Masters timing moved 40 pixels
+  into its line, with IRQs in line $152 and then every two lines; the old model gives $153 and
+  fails it. No pinned screen changed.
 
 ## YM2610 (choices the documents leave open)
 

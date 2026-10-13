@@ -87,7 +87,7 @@ pub fn dump_io(c: &Console) {
     println!("pc {:06X} sr {:04X} a7 {:08X} | {}", ng.cpu.pc, ng.cpu.sr, ng.cpu.a[7], if ng.settings.mvs { "MVS" } else { "AES" });
     println!(
         "LSPC mode {:04X} irq {:X} timer {:?} | P bank {} | watchdog resets {}",
-        l.mode, l.irq, l.timer, ng.board.p_bank, ng.watchdog_resets
+        l.mode, l.irq, l.timer_due, ng.board.p_bank, ng.watchdog_resets
     );
     println!("HLE {:?} missing {:X?} crashed {:X?}", ng.hle.phase, ng.hle.missing, ng.hle.crashed);
 }
