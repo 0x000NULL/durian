@@ -1,0 +1,47 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: cargo test + test programs
+    # GitHub-hosted only: this repository is public and never uses self-hosted runners.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios, aarch64-apple-ios-sim, aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+      - name: System libraries (ALSA, udev) for the frontend
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev
+      - name: Cache the test data
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/durian-tests
+          key: durian-tests-${{ hashFiles('scripts/fetch-tests.sh', 'scripts/sst-*-pin.txt') }}
+      - name: Test programs (the 68000 and Z80 SingleStepTests, zexdoc/zexall; pinned)
+        run: sh scripts/fetch-tests.sh "$RUNNER_TEMP/durian-tests"
+      - name: cargo test
+        env:
+          DURIAN_TESTS_DIR: ${{ runner.temp }}/durian-tests
+          DURIAN_TESTS_REQUIRED: "1"
+        run: cargo test --workspace --locked
+      - name: durian-ffi for iOS (device and simulator)
+        # CORE-ABI: the rlib the Fruit Basket iOS app links must build for both.
+        run: |
+          cargo build --locked -p durian-ffi --target aarch64-apple-ios
+          cargo build --locked -p durian-ffi --target aarch64-apple-ios-sim
+      - name: durian-ffi for Android (check)
+        # Keeps the rlib the Android app links buildable; a check needs no NDK linker.
+        run: cargo check --locked -p durian-ffi --target aarch64-linux-android

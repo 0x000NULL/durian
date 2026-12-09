@@ -11,7 +11,7 @@ section).
 Load **both**, behind one internal `Cart` (P, S, M, V1, V2, C as flat, linear byte arrays):
 
 1. **MAME-style zip sets** (`mslug.zip`, `kof96.zip`, ...) are the primary format, because that
-   is what RomM is almost certainly holding (to confirm: see "Questions about the ROM library"). The set
+   is what a ROM library most likely holds (see "Questions about the ROM library"). The set
    database comes from **MAME's Neo Geo software list, `hash/neogeo.xml`, which is licensed
    CC0-1.0**: a data file describing each cart's chips, sizes, CRC32/SHA-1 and load layout. It is
    not driver source, and Durian never reads MAME's `neogeo` drivers.
@@ -101,7 +101,7 @@ All six are plain carts: no slot feature, no `audiocrypt` area, nothing encrypte
 
 So **the encrypted-cart rule does not affect any exit title.** In the software list, 82 of
 307 carts carry a slot feature (bootlegs included). The CMC42/CMC50 ones (KOF '99, Garou, Metal Slug 3, KOF 2000
-and 2001, Metal Slug 4 and 5, Rage of the Dragons, SVC and others) are post-v1.0 unless RomM's
+and 2001, Metal Slug 4 and 5, Rage of the Dragons, SVC and others) are post-v1.0 unless the
 sets are already decrypted.
 
 ## Memory budget
@@ -115,11 +115,10 @@ system. Zips are inflated straight into the final buffers (one copy, no temp fil
 
 ## Questions about the ROM library (2026-10-12)
 
-1. **The filenames RomM has for the six exit titles** (a `fetch_classic5.py --dry` line each is
-   enough): are they `mslug.zip`-style MAME sets, `.neo`, or something else (Darksoft, `.7z`)?
+1. **The filenames the library has for the six exit titles**: are they `mslug.zip`-style MAME sets, `.neo`, or something else (Darksoft, `.7z`)?
 2. **Split or merged?** For the clones (none of the six is a clone in the software list, but
    arcade dats may differ), is each parent set's zip there too?
-3. Does RomM have a `neogeo.zip` BIOS set beside the games? Durian never opens it. If it is
+3. Does the library have a `neogeo.zip` BIOS set beside the games? Durian never opens it. If it is
    there, the library must skip it rather than list it as a game.
 4. Is the use of the CC0 `hash/neogeo.xml` acceptable as "public dat descriptions" under the
    clean-room rule? It sits in MAME's repository, but it is a separately licensed data file,
@@ -127,10 +126,10 @@ system. Zips are inflated straight into the final buffers (one copy, no temp fil
 
 ## Answers (2026-10-12)
 
-- RomM keeps Neo Geo games in its MAME-set "arcade" platform (id 83). The six exit titles are
+- The library keeps Neo Geo games as MAME sets. The six exit titles are
   complete parent zips with MAME chip names (`201-p1.p1`, `214-p2.sp2`, pbobblen's `d96-07.ep1`);
-  RomM holds no `.neo`.
-- `neogeo.zip` (the BIOS set) sits beside the games in RomM. It is never fetched; Durian refuses
+  it holds no `.neo`.
+- `neogeo.zip` (the BIOS set) sits beside the games in the library. It is never fetched; Durian refuses
   it (`CartError::Bios`) by name (`neogeo.zip`), by member names (`sfix.sfix`, `sm1.sm1`,
   `000-lo.lo`, `*.sp1`, `uni-bios*`), and by member CRC32. The wiki lists the CRCs of the 15
   known system ROMs, SFIX and LO (`set::BIOS_CRCS`). Durian only compares those hashes; it never
@@ -152,7 +151,7 @@ set, and `.zip` in `ext` would claim every system's zips.
 
 **Measured** over the set database (MAME's CC0 software list, `setdb.txt`): the 212 sets Durian
 plays, plus `durianhello` and `durianhelloc`. Each set is checked twice: as a full zip (every
-chip: RomM's non-merged sets) and, for the 66 clones, as a split zip (only the chips whose CRC
+chip: non-merged sets) and, for the 66 clones, as a split zip (only the chips whose CRC
 is not in the parent's). A merged zip holds its parent's chips, so it is covered whenever the
 parent is.
 

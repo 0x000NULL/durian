@@ -6,10 +6,10 @@
 # `path` is relative to DURIAN_ROMS (local only; skipped when unset), or to the repository with
 # `in_repo = true` (Durian's own programs in tests/roms/bin).
 #
-# Reviewed: all M2 shots (2026-10-12, sheet at 3f42873); the M3 mslug-mvs and
-# mslug-aes shots (2026-10-12, sheet at 6dcc642); the M5 checkpoints
-# (2026-10-12, sheet at 4c3a204); the M5 cardui-aes screens (2026-10-12, sheet at 7fb1009;
-# re-coloured and re-reviewed at bfa0850) and howto (bfa0850).
+# Reviewed: all M2 shots (2026-10-12, sheet at 952af56); the M3 mslug-mvs and
+# mslug-aes shots (2026-10-12, sheet at 3498ad7); the M5 checkpoints
+# (2026-10-12, sheet at fa4d40c); the M5 cardui-aes screens (2026-10-12, sheet at 09da088;
+# re-coloured and re-reviewed at ad76546) and howto (ad76546).
 
 # Durian's own hello (tests/roms/hello): the HLE boot, the fix layer.
 [[program]]
@@ -214,7 +214,7 @@ shot = [
 
 # M5: the system ROM's memory card screens (tests/roms/cardui on an AES, tests/inputs/cardui-aes.toml):
 # the load's message, the format question on NO then YES, the full-card menu. In Durian's brand
-# colours (Cream on Night, Night seed highlight) since bfa0850, re-reviewed.
+# colours (Cream on Night, Night seed highlight) since ad76546, re-reviewed.
 [[program]]
 name = "cardui-aes"
 path = "tests/roms/bin/cardui.neo"

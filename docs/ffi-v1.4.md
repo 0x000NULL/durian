@@ -1,6 +1,6 @@
-# durian-ffi: CORE-ABI v1.4 (frozen 2026-10-12 at 05d9419)
+# durian-ffi: CORE-ABI v1.4 (frozen 2026-10-12 at 6f6b23a)
 
-**Status: FROZEN 2026-10-12 at 05d9419**, AGREED by fruit-basket-ios and fruit-basket-android
+**Status: FROZEN 2026-10-12 at 6f6b23a**, AGREED by fruit-basket-ios and fruit-basket-android
 together. Any change from here is a new CORE-ABI revision, agreed the same way.
 The one addition since, `fb_durian_set_name`, is a Durian extra outside CORE-ABI (the
 `fb_nes_set_zapper` pattern) and does not touch the freeze.
@@ -331,8 +331,8 @@ These are choices the frozen text leaves open, as implemented and tested in
   - the state size;
   - the garbage cases and the new tests;
   - the release assets (the hello set and a clone pair).
-- 2026-10-12: iOS agreed revision 2 (4eb769c), adding: an unused candidate has only its central
+- 2026-10-12: iOS agreed revision 2 (f0066d8), adding: an unused candidate has only its central
   directory read, never its chips. iOS confirmed that `parent_set` returns "" for a merged clone.
-- **Frozen 2026-10-12 at 05d9419; AGREED by iOS and Android.**
+- **Frozen 2026-10-12 at 6f6b23a; AGREED by iOS and Android.**
 - 2026-10-12: a Durian extra outside CORE-ABI, asked for by Android and accepted:
   `fb_durian_set_name` (below, "Extras").

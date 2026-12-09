@@ -12,5 +12,7 @@ sets). Durian is also in the Fruit Basket apps: Android v0.6.0 and TestFlight 0.
 - `docs/COMPAT.md` lists what runs.
 - `docs/CLEAN-ROOM.md` records how it was built.
 - `docs/ffi-v1.4.md` is the C ABI the Fruit Basket iOS and Android apps link (CORE-ABI v1.4).
+- `CONTRIBUTING.md` covers building, testing and the project's rules.
 
-MIT licensed.
+MIT licensed (see `LICENSE`). The Fruit Basket and Durian names, marks and icons are not covered
+by the MIT License; see `NOTICE`.

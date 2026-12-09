@@ -27,16 +27,16 @@ the log block at $10E000 ("DLOG", a u16 big-endian length, text) and to the fix 
 
 | Suite | Result |
 |---|---|
-| SingleStepTests/z80 (1604 files) | 1,604,000 / 1,604,000 (Cherry's Z80, copied at cf478f3). The per-T-state bus pins are not compared: the Z80 ticks whole bus cycles |
+| SingleStepTests/z80 (1604 files) | 1,604,000 / 1,604,000 (Cherry's Z80, copied at f0dc448). The per-T-state bus pins are not compared: the Z80 ticks whole bus cycles |
 | zexdoc, zexall | all 67 groups OK |
-| SingleStepTests/m68000 (127 files) | 317,500 / 317,500 with `DURIAN_SST_FULL=1`, bus transactions included (Plum's 68000, copied at b83bf89); CI runs the first 1000 of each file |
+| SingleStepTests/m68000 (127 files) | 317,500 / 317,500 with `DURIAN_SST_FULL=1`, bus transactions included (Plum's 68000, copied at a761fcf); CI runs the first 1000 of each file |
 
 ## Public test programs and homebrew
 
 None yet. Each is licence-checked and recorded in CLEAN-ROOM before `scripts/fetch-tests.*`
 fetches it.
 
-## Exit titles (`DURIAN_ROMS`, RomM's MAME-style sets)
+## Exit titles (`DURIAN_ROMS`, MAME-style sets)
 
 **How the launcher sees a set.** `scripts/site-data.py` writes each title's set name ("mslug")
 as its serial in compat.txt, lowercase, as in game_id. The launcher compares serials
@@ -44,7 +44,7 @@ case-insensitively and falls back to the title for an unknown code. From launche
 Neo Geo `.zip`'s code is its file stem, and the launcher claims the zip for Durian by its
 members (ROM-FORMAT "The launcher's mapping"). That code is used **only for compat
 matching**: a renamed zip shows no compat status in the launcher, but it still plays. Durian
-identifies the set, and finds a clone's parent among the zips beside it, by CRC (e42f377, as
+identifies the set, and finds a clone's parent among the zips beside it, by CRC (a78790c, as
 CORE-ABI v1.4's `create_files`), so renamed sets and renamed parents both load. That is
 acceptable on desktop, where nothing renames MAME sets.
 
@@ -53,7 +53,7 @@ script and every pinned golden matches (`tests/golden.toml`, reviewed). It
 becomes "Plays" when it passes the hand-play, which is owed after the v1.0 release. No exit title has a known
 failure; the machine-wide gaps are under "What Durian does not model". Speed is
 `scripts/bench-m8.sh` under `--profile dist`, the better of two runs; the gate is p99 <= 16.7 ms
-and fps >= 59.19. **The A18 Pro gate passed** on ab99dbd, 6 of 6, every hash matching (the
+and fps >= 59.19. **The A18 Pro gate passed** on acc4ca8, 6 of 6, every hash matching (the
 A18 column); the Desktop column is the development PC.
 
 | Title | Set | Status | Verified (goldens) | A18 Pro (p99, fps) | Desktop (p99) | Notes |
