@@ -7,7 +7,7 @@
 use durian_core::cart::neo;
 use std::io::{Cursor, Write};
 use zip::write::SimpleFileOptions;
-use zip::{CompressionMethod, DateTime, ZipWriter};
+use zip::{CompressionMethod, DateTime, System, ZipWriter};
 
 const HELLO: &[u8] = include_bytes!("../../tests/roms/bin/hello.neo");
 
@@ -39,10 +39,11 @@ pub fn clone_p() -> Chip {
     ("dhc-p1.p1", word_swap(&p))
 }
 
-/// A zip of `chips`, in order, deflated or stored, every member dated 1980-01-01.
+/// A zip of `chips`, in order, deflated or stored, every member dated 1980-01-01 and marked as
+/// made on Unix, so the bytes do not depend on the host.
 pub fn zip_of(chips: &[Chip], method: CompressionMethod) -> Vec<u8> {
     let mut z = ZipWriter::new(Cursor::new(Vec::new()));
-    let opts = SimpleFileOptions::default().compression_method(method).last_modified_time(DateTime::default());
+    let opts = SimpleFileOptions::default().compression_method(method).last_modified_time(DateTime::default()).system(System::Unix);
     for (name, data) in chips {
         z.start_file(*name, opts).expect("zip member");
         z.write_all(data).expect("zip write");

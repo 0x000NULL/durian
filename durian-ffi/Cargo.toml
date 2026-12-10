@@ -18,4 +18,4 @@ miniz_oxide = "0.8"
 [dev-dependencies]
 png = "0.18"
 durian-test = { path = "../durian-test" }
-zip = { version = "2", default-features = false, features = ["deflate"] }
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }

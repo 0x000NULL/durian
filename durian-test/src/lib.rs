@@ -65,7 +65,8 @@ fn read_zip(path: &Path) -> anyhow::Result<Vec<Member>> {
         if f.is_dir() {
             continue;
         }
-        let name = f.name().rsplit('/').next().unwrap_or(f.name()).to_string();
+        let full = f.name()?.into_owned();
+        let name = full.rsplit('/').next().unwrap_or(&full).to_string();
         let crc = f.crc32();
         let mut data = Vec::with_capacity(f.size() as usize);
         f.read_to_end(&mut data)?;
@@ -82,7 +83,8 @@ fn zip_index(path: &Path) -> anyhow::Result<Vec<(String, u32)>> {
     for i in 0..z.len() {
         let f = z.by_index_raw(i)?;
         if !f.is_dir() {
-            out.push((f.name().rsplit('/').next().unwrap_or(f.name()).to_string(), f.crc32()));
+            let full = f.name()?;
+            out.push((full.rsplit('/').next().unwrap_or(&full).to_string(), f.crc32()));
         }
     }
     Ok(out)
