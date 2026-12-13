@@ -1,6 +1,6 @@
 # Durian
 
-Durian is a Neo Geo emulator for Windows, macOS and Linux, part of Fruit Basket: 14 console emulators and one launcher; its own clean-room BIOS, so no BIOS file needed.
+Durian is a Neo Geo emulator for Windows, macOS and Linux, part of Fruit Basket: 15 console emulators and one launcher; its own clean-room BIOS, so no BIOS file needed.
 
 [![Download the Fruit Basket launcher](https://img.shields.io/badge/download-Fruit%20Basket%20launcher-c0392b)](https://projects.ethanaldrich.net/fruit-basket/launcher/)
 
