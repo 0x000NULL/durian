@@ -1,16 +1,16 @@
 # Contributing to Durian
 
 Durian is a from-scratch SNK Neo Geo (MVS/AES cartridge) emulator in Rust with a clean-room HLE
-BIOS: **no BIOS file, ever**. It is Fruit Basket No. 21. Its closest siblings are Fig (the model
-for the HLE and the template for the workspace, harness, CI and docs) and Pear; the 68000 comes
-from Plum and the Z80 from Cherry. The ROM format is MAME-style zip sets first, `.neo` alongside
-(`docs/ROM-FORMAT.md`). `docs/COMPAT.md` lists every test program and title with its result;
-`docs/CLEAN-ROOM.md` records the sources, crates, copies and exposures; `docs/HLE-BIOS.md`
-describes the HLE BIOS.
+BIOS, so it never needs a BIOS file. It's Fruit Basket No. 21. Its closest siblings are Fig (the
+model for the HLE and the template for the workspace, harness, CI and docs) and Pear. The 68000
+comes from Plum and the Z80 from Cherry. The ROM format is MAME-style zip sets first, `.neo`
+alongside (`docs/ROM-FORMAT.md`). `docs/COMPAT.md` lists every test program and title with its
+result, `docs/CLEAN-ROOM.md` records the sources, crates, copies and exposures, and
+`docs/HLE-BIOS.md` describes the HLE BIOS.
 
 ## Ground rules
 
-- **Clean room.**
+- Durian is clean-room.
   - Allowed: the NeoGeo Development Wiki (public domain; `scripts/mirror-wiki.py` keeps a local
     copy in `tools/ref/neogeodev`, gitignored), the YM2610/68000/Z80 manuals, SNK's developer
     documents, and test-program sources whose licences allow it.
@@ -22,29 +22,29 @@ describes the HLE BIOS.
   - Wiki pages that say they derive from an off-limits source (MAME's sma.cpp, prot_pvc.cpp,
     the neogeo drivers and the like) are off-limits too; see `docs/CLEAN-ROOM.md`.
   - ngdevkit's nullbios, nullsound and runtime are LGPL: never read them and never link them.
-  - A contribution that is derived from an off-limits source cannot be accepted.
-- **CPUs come by copy.** The 68000 comes from Plum (`plum-core/src/cpu/m68k`) and the Z80 from
-  Cherry (`cherry-core/src/cpu/z80`, f0dc448). Never edit the copies here; a fix is made in the
-  sibling and copied again. Each copy (commit and paths) is recorded in `docs/CLEAN-ROOM.md`.
-- **No per-game hacks** without a documented justification in `docs/COMPAT.md`. Encrypted carts
+  - I can't accept a contribution that's derived from an off-limits source.
+- CPUs come by copy. The 68000 comes from Plum (`plum-core/src/cpu/m68k`) and the Z80 from Cherry
+  (`cherry-core/src/cpu/z80`, f0dc448). Don't edit the copies here. A fix is made in the sibling
+  and then copied again. Each copy (commit and paths) is recorded in `docs/CLEAN-ROOM.md`.
+- No per-game hacks without a documented justification in `docs/COMPAT.md`. Encrypted carts
   (CMC42/50, PCM2, SMA, PVC) are post-v1.0. The set database refuses them by their slot feature.
-- **Gates are gates.** A milestone is done only when its gate passes headless through
-  `cargo test`. Never weaken, skip or special-case a test.
-- **Goldens are pinned only after review** of a contact sheet of the PNGs. PNGs are never
+- A milestone is done only when its gate passes headless through `cargo test`. Don't weaken, skip
+  or special-case a test.
+- Goldens are pinned only after a contact sheet of the PNGs has been reviewed. PNGs are never
   committed.
-- **Games are never committed.**
+- Games are never committed.
   - `DURIAN_TESTS_DIR` holds the downloaded test programs (`scripts/fetch-tests.*`).
   - `DURIAN_ROMS` points at your own zip sets of the exit titles in `docs/COMPAT.md`, sha1s in a
     `MANIFEST`. It is read only: Durian never writes beside them. Tests skip when it is unset.
   - `DURIAN_TESTS_REQUIRED=1` turns the skip into a failure. CI sets it.
-- **Branding.** Read `docs/branding/README.txt` before touching any UI, README, icon, window
-  title or about screen. Durian is a 16 x 16 sprite: whole-number scales only, never smoothed.
-  Over a game, use Silkscreen at multiples of 8 px. The names and marks are not MIT-licensed (see
-  `NOTICE`).
-- **Mobile is the long-term target.** The interpreter is the iOS engine (no JIT there). Keep the
-  CPUs, the LSPC (the sprite path is the hot path: up to 381 sprites, 96 a line) and the bus
-  allocation-free and table-driven. The mobile cart budget is 96 MB (`docs/ROM-FORMAT.md`).
-- **Commits** are signed. Regressions block.
+- Read `docs/branding/README.txt` before touching any UI, README, icon, window title or about
+  screen. Durian is a 16 x 16 sprite: whole-number scales only, never smoothed. Over a game, use
+  Silkscreen at multiples of 8 px. The names and marks are not MIT-licensed (see `NOTICE`).
+- Mobile is the long-term target. iOS doesn't allow a JIT, so the interpreter is the engine
+  there. Keep the CPUs, the LSPC (the sprite path is the hot path: up to 381 sprites, 96 a line)
+  and the bus allocation-free and table-driven. The mobile cart budget is 96 MB
+  (`docs/ROM-FORMAT.md`).
+- Commits are signed. A change that causes a regression doesn't go in.
 
 ## Layout
 
@@ -151,7 +151,7 @@ re-pins, releases and launcher flags. CORE-ABI is defined in the fruit-basket-io
 `.github/workflows/ci.yml` runs on GitHub-hosted runners on every push and pull request. It
 fetches the test programs (cached between runs), runs `cargo test --workspace` with
 `DURIAN_TESTS_REQUIRED=1`, builds durian-ffi for aarch64-apple-ios(-sim) and checks it for
-aarch64-linux-android. **CI does not build tests/roms:** the .neo files are committed, and
+aarch64-linux-android. CI doesn't build tests/roms. The .neo files are committed, and
 `own_roms_are_current` checks them. `release.yml` runs the tests, then builds the four player
 packages; only a `v*` tag publishes a release, with the apps' test assets (durian-hello.neo, the
 durianhello set and its clone, LICENSE), each with a `.sha256`.

@@ -1,14 +1,14 @@
 # Durian: quick start
 
 Durian is a Neo Geo emulator, Fruit Basket No. 21. It plays MVS and AES cartridges and has its
-own library, a pause panel, save-state slots, rewind, fast-forward and resume where you left
-off. **No BIOS file is needed, ever**: Durian runs its own clean-room BIOS, so never put
-`neogeo.zip` beside your games (Durian refuses it).
+own library, a pause panel, save-state slots, rewind, fast-forward and resume where you left off.
+You don't need a BIOS file. Durian runs its own clean-room BIOS, so don't put `neogeo.zip` next
+to your games (Durian refuses it).
 
 It plays:
-- **MAME-style zip sets** (`mslug.zip`, `kof96.zip`, ...). For a clone, keep the parent's zip in
-  the same folder.
-- **`.neo` files** (NeoSD).
+- MAME-style zip sets (`mslug.zip`, `kof96.zip`, ...). For a clone, keep the parent's zip in the
+  same folder.
+- `.neo` files (NeoSD).
 
 Durian knows a set, and a clone's parent, by the CRCs of their chips, so renamed zips still
 play. The Fruit Basket
@@ -20,15 +20,15 @@ later, Garou and others) are refused until after v1.0.
 
 ## Run it
 
-- **Windows**: unzip, then double-click `durian.exe` or run it from a terminal.
-- **macOS** (x64 and arm64): run `tar xzf durian-*.tar.gz`, then `./durian`.
+- Windows: unzip, then double-click `durian.exe` or run it from a terminal.
+- macOS (x64 and arm64): run `tar xzf durian-*.tar.gz`, then `./durian`.
   - The binary isn't notarised, so the first launch may need *System Settings › Privacy &
     Security › Open Anyway*.
-- **Linux**: run `tar xzf durian-*.tar.gz`, then `./durian`. It needs ALSA (`libasound2`) and an
-  X11 or XWayland display.
+- Linux: run `tar xzf durian-*.tar.gz`, then `./durian`. It needs ALSA (`libasound2`) and an X11
+  or XWayland display.
 
-With no arguments the **library** opens. Add your game folder in *Settings › System*, or give it
-on the command line:
+If you run it with no arguments, the library opens. Add your game folder in *Settings › System*,
+or give it on the command line:
 
 ```
 durian --library "D:\Games\NeoGeo"
@@ -44,10 +44,10 @@ panel close the program instead of opening the library.
 ## Arcade or home
 
 *Settings › System* chooses the machine. A change takes effect at the next power-on (F4):
-- **MVS** (the arcade board, the default): insert a coin, then press START. The *Arcade cabinet*
+- MVS (the arcade board, the default): insert a coin, then press START. The *Arcade cabinet*
   settings below it set free play, what a coin buys in each slot, and the demo sound.
-- **AES** (the home console): START starts. Some games differ between the two (difficulty, blood,
-  the attract mode).
+- AES (the home console): START starts. Some games differ between the two (difficulty, blood, the
+  attract mode).
 
 *Region* (Japan, USA, Europe) picks each game's language. *Settings › This game* holds the
 running game's own settings (its soft DIPs), from the next power-on.
@@ -74,9 +74,9 @@ F12 screenshot.
 ## Files
 
 Each game has one save file, `<data dir>/durian/saves/<set>.sav` (`%APPDATA%\durian\saves` on
-Windows). It holds the 2 KiB memory card, then the MVS's 64 KiB backup RAM: settings,
-bookkeeping and high scores. Save states sit beside the game as `<game>.s<N>.state`, each with a
-picture; slot 9 is the resume point. A save state never rolls the memory card back.
+Windows). It holds the 2 KiB memory card, then the MVS's 64 KiB backup RAM: settings, bookkeeping
+and high scores. Save states go next to the game as `<game>.s<N>.state`, each with a picture.
+Slot 9 is the resume point. A save state never rolls the memory card back.
 
 ## What runs
 
