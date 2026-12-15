@@ -7,9 +7,10 @@ Durian is a Neo Geo emulator for Windows, macOS and Linux, part of Fruit Basket:
 Or download Durian alone: https://projects.ethanaldrich.net/fruit-basket/durian/ · Compatibility list: https://projects.ethanaldrich.net/fruit-basket/durian/compat.txt.html
 
 Durian is a Neo Geo (MVS/AES cartridge) emulator, No. 21 in the Fruit Basket series. It has its
-own clean-room BIOS, so you need no BIOS file. It's written in Rust.
+own clean-room BIOS, so you don't need a BIOS file. It's written in Rust. I wrote up how the BIOS works here:
+[A clean-room Neo Geo BIOS](https://ethanaldrich.org/blog/durian-neo-geo-bios).
 
-**Status: v1.0.0, released 2026-10-13.** Every exit title plays on MVS and AES. The desktop
+v1.0.0 came out on 2026-10-13. Every exit title plays on MVS and AES. The desktop
 build is on the Fruit Basket site and in its launcher (v1.4.0 and later recognise Neo Geo zip
 sets). Durian is also in the Fruit Basket apps: Android v0.6.0 and TestFlight 0.8.0.
 `QUICKSTART.md` covers running it.
