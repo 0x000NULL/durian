@@ -11,8 +11,8 @@ own BIOS, so you don't need a BIOS file. It's written in Rust. I wrote up how th
 [A Neo Geo BIOS written from scratch](https://ethanaldrich.org/blog/durian-neo-geo-bios).
 
 v1.0.0 came out on 2026-10-13. Every exit title plays on MVS and AES. The desktop
-build is on the Fruit Basket site and in its launcher (v1.4.0 and later recognise Neo Geo zip
-sets). Durian is also in the Fruit Basket apps: Android v0.6.0 and TestFlight 0.8.0.
+build is on the Fruit Basket site and in its launcher. Launcher v1.4.0 and later recognise Neo Geo
+zip sets. Durian is also in the Fruit Basket apps: Android v0.6.0 and TestFlight 0.8.0.
 `QUICKSTART.md` covers running it.
 
 - `docs/ROM-FORMAT.md` covers the games it opens: MAME-style zip sets and `.neo` files.
@@ -21,5 +21,5 @@ sets). Durian is also in the Fruit Basket apps: Android v0.6.0 and TestFlight 0.
 - `docs/ffi-v1.4.md` is the C ABI the Fruit Basket iOS and Android apps link (CORE-ABI v1.4).
 - `CONTRIBUTING.md` covers building, testing and the project's rules.
 
-MIT licensed (see `LICENSE`). The Fruit Basket and Durian names, marks and icons are not covered
-by the MIT License; see `NOTICE`.
+MIT licensed (see `LICENSE`). The MIT License doesn't cover the Fruit Basket and Durian names,
+marks and icons. See `NOTICE`.

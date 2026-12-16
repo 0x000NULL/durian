@@ -1,27 +1,32 @@
 # Contributing to Durian
 
-Durian is a from-scratch SNK Neo Geo (MVS/AES cartridge) emulator in Rust with its own HLE
-BIOS, so it never needs a BIOS file. It's Fruit Basket No. 21. Its closest siblings are Fig (the
-model for the HLE and the template for the workspace, harness, CI and docs) and Pear. The 68000
-comes from Plum and the Z80 from Cherry. The ROM format is MAME-style zip sets first, `.neo`
-alongside (`docs/ROM-FORMAT.md`). `docs/COMPAT.md` lists every test program and title with its
-result, `docs/SOURCES.md` records the sources, crates, copies and exposures, and
-`docs/HLE-BIOS.md` describes the HLE BIOS.
+Durian is a from-scratch SNK Neo Geo (MVS/AES cartridge) emulator in Rust. It has its own HLE
+BIOS, so it never needs a BIOS file. It's Fruit Basket No. 21. Its closest siblings are Fig and
+Pear. Fig is the model for the HLE and the template for the workspace, harness, CI and docs. The
+68000 comes from Plum and the Z80 from Cherry. The ROM format is MAME-style zip sets first, with
+`.neo` alongside (`docs/ROM-FORMAT.md`).
+
+- `docs/COMPAT.md` lists every test program and title with its result.
+- `docs/SOURCES.md` records the sources, crates, copies and exposures.
+- `docs/HLE-BIOS.md` describes the HLE BIOS.
 
 ## Ground rules
 
 - Sources:
-  - Allowed: the NeoGeo Development Wiki (public domain; `scripts/mirror-wiki.py` keeps a local
-    copy in `tools/ref/neogeodev`, gitignored), the YM2610/68000/Z80 manuals, SNK's developer
-    documents, and test-program sources whose licences allow it.
+  - Allowed:
+    - the NeoGeo Development Wiki (public domain). `scripts/mirror-wiki.py` keeps a local copy in
+      `tools/ref/neogeodev`, gitignored.
+    - the YM2610/68000/Z80 manuals
+    - SNK's developer documents
+    - test-program sources whose licences allow it
   - Off-limits: MAME's neogeo drivers, FBNeo/FBA, Geolith, NeoCD/SDL, NeoRAGEx, Kawaks, Nebula,
     ares, GnGeo, ymfm/fm.cpp or any YM2610 emulator, and **any BIOS dump or disassembly**
     (UniBIOS included). Never ask for, search for or download `neogeo.zip`, `sp-s2.sp1`,
     `sfix.sfix`, `sm1.sm1` or `000-lo.lo`.
   - MAME's `hash/neogeo.xml` (CC0) is allowed as data only.
   - Wiki pages that say they derive from an off-limits source (MAME's sma.cpp, prot_pvc.cpp,
-    the neogeo drivers and the like) are off-limits too; see `docs/SOURCES.md`.
-  - ngdevkit's nullbios, nullsound and runtime are LGPL: never read them and never link them.
+    the neogeo drivers and the like) are off-limits too. See `docs/SOURCES.md`.
+  - ngdevkit's nullbios, nullsound and runtime are LGPL. Never read them and never link them.
   - I can't accept a contribution that's derived from an off-limits source.
 - CPUs come by copy. The 68000 comes from Plum (`plum-core/src/cpu/m68k`) and the Z80 from Cherry
   (`cherry-core/src/cpu/z80`, f0dc448). Don't edit the copies here. A fix is made in the sibling
@@ -37,12 +42,12 @@ result, `docs/SOURCES.md` records the sources, crates, copies and exposures, and
   - `DURIAN_ROMS` points at your own zip sets of the exit titles in `docs/COMPAT.md`, sha1s in a
     `MANIFEST`. It is read only: Durian never writes beside them. Tests skip when it is unset.
   - `DURIAN_TESTS_REQUIRED=1` turns the skip into a failure. CI sets it.
-- Read `docs/branding/README.txt` before touching any UI, README, icon, window title or about
+- Read `docs/branding/README.txt` before you touch any UI, README, icon, window title or about
   screen. Durian is a 16 x 16 sprite: whole-number scales only, never smoothed. Over a game, use
   Silkscreen at multiples of 8 px. The names and marks are not MIT-licensed (see `NOTICE`).
 - Mobile is the long-term target. iOS doesn't allow a JIT, so the interpreter is the engine
-  there. Keep the CPUs, the LSPC (the sprite path is the hot path: up to 381 sprites, 96 a line)
-  and the bus allocation-free and table-driven. The mobile cart budget is 96 MB
+  there. Keep the CPUs, the LSPC and the bus allocation-free and table-driven. The sprite path in
+  the LSPC is the hot path: up to 381 sprites, 96 a line. The mobile cart budget is 96 MB
   (`docs/ROM-FORMAT.md`).
 - Commits are signed. A change that causes a regression doesn't go in.
 
@@ -144,14 +149,18 @@ builds need the ALSA and udev headers (`libasound2-dev libudev-dev`).
 
 The fruit-basket repository's `docs/` (ECOSYSTEM, LAUNCHER-CONTRACT, RELEASING, DEPS) cover
 re-pins, releases and launcher flags. CORE-ABI is defined in the fruit-basket-ios repository's
-`docs/CORE-ABI.md`; Durian's v1.4 mapping is `docs/ffi-v1.4.md`.
+`docs/CORE-ABI.md`. Durian's v1.4 mapping is `docs/ffi-v1.4.md`.
 
 ## CI
 
-`.github/workflows/ci.yml` runs on GitHub-hosted runners on every push and pull request. It
-fetches the test programs (cached between runs), runs `cargo test --workspace` with
-`DURIAN_TESTS_REQUIRED=1`, builds durian-ffi for aarch64-apple-ios(-sim) and checks it for
-aarch64-linux-android. CI doesn't build tests/roms. The .neo files are committed, and
-`own_roms_are_current` checks them. `release.yml` runs the tests, then builds the four player
-packages; only a `v*` tag publishes a release, with the apps' test assets (durian-hello.neo, the
-durianhello set and its clone, LICENSE), each with a `.sha256`.
+`.github/workflows/ci.yml` runs on GitHub-hosted runners on every push and pull request. It does
+this:
+
+- fetches the test programs (cached between runs)
+- runs `cargo test --workspace` with `DURIAN_TESTS_REQUIRED=1`
+- builds durian-ffi for aarch64-apple-ios(-sim) and checks it for aarch64-linux-android
+
+CI doesn't build tests/roms. The .neo files are committed, and `own_roms_are_current` checks them.
+`release.yml` runs the tests, then builds the four player packages. Only a `v*` tag publishes a
+release. It carries the apps' test assets (durian-hello.neo, the durianhello set and its clone,
+LICENSE), each with a `.sha256`.
