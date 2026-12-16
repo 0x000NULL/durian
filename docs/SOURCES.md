@@ -3,6 +3,10 @@
 Durian is a from-scratch Neo Geo emulator. This file lists every source used, every
 third-party crate with its licence, and every exposure. Keep it current from day 1.
 
+Most of the code is written by an AI coding agent. The lists below are the rules it worked
+under: what it could open and what it could not. They cover what was read while the code was
+written. What a model saw in training can't be checked the same way.
+
 ## Allowed sources
 - **NeoGeo Development Wiki** (wiki.neogeodev.org): the primary reference for the memory map,
   LSPC, the fix layer, the BIOS calls, the cart header, the Z80 protocol and the memory card.

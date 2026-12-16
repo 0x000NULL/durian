@@ -21,5 +21,14 @@ zip sets. Durian is also in the Fruit Basket apps: Android v0.6.0 and TestFlight
 - `docs/ffi-v1.4.md` is the C ABI the Fruit Basket iOS and Android apps link (CORE-ABI v1.4).
 - `CONTRIBUTING.md` covers building, testing and the project's rules.
 
+## How it's built
+
+Most of this code is written by an AI coding agent. I set the rules it works under and the
+documents it can use. I write some of the code myself and review the rest. I test the builds by
+hand and decide what ships. `docs/SOURCES.md` lists what it's written from, and
+`docs/COMPAT.md` lists what was tested.
+
+## Licence
+
 MIT licensed (see `LICENSE`). The MIT License doesn't cover the Fruit Basket and Durian names,
 marks and icons. See `NOTICE`.
