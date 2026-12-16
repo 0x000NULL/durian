@@ -2,7 +2,7 @@
 
 Durian is a Neo Geo emulator, Fruit Basket No. 21. It plays MVS and AES cartridges and has its
 own library, a pause panel, save-state slots, rewind, fast-forward and resume where you left off.
-You don't need a BIOS file. Durian runs its own clean-room BIOS, so don't put `neogeo.zip` next
+You don't need a BIOS file. Durian runs its own BIOS, so don't put `neogeo.zip` next
 to your games (Durian refuses it).
 
 It plays:

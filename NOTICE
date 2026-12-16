@@ -32,4 +32,4 @@ Test data
 The test programs in tests/roms/ are Durian's own (MIT). Third-party test data
 (SingleStepTests/m68000 and z80, zexdoc/zexall under GPL-2.0) is downloaded by
 scripts/fetch-tests.* at pinned versions and is never committed; its sources and licences are
-listed in docs/CLEAN-ROOM.md.
+listed in docs/SOURCES.md.

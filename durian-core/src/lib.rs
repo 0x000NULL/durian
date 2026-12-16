@@ -1,4 +1,4 @@
-//! Durian: a Neo Geo (MVS/AES cartridge) emulator core with a clean-room HLE BIOS.
+//! Durian: a Neo Geo (MVS/AES cartridge) emulator core with its own HLE BIOS.
 //!
 //! No dependencies by default (feature `savestate` adds serde + bincode). Carts come in through
 //! [`cart`]: `.neo` files and MAME-style zip sets, assembled by the caller from bytes. The machine

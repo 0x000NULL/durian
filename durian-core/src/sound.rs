@@ -2,7 +2,7 @@
 //! the 68000/Z80 command and reply latches, and the YM2610 (wiki "Z80", "Z80 port map", "Z80
 //! bankswitching", "Z80 interrupts", "68k/Z80 communication").
 //!
-//! SM1 (the board's sound BIOS) is not emulated: the cart's M1 is mapped from power-on (CLEAN-ROOM,
+//! SM1 (the board's sound BIOS) is not emulated: the cart's M1 is mapped from power-on (SOURCES,
 //! HLE-BIOS.md).
 
 use crate::audio::ym2610::Ym2610;

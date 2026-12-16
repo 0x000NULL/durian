@@ -5,7 +5,7 @@
 Durian's first public release.
 
 - Neo Geo MVS and AES carts: MAME-style zip sets (a clone with its parent's zip beside it) and
-  `.neo` files. No BIOS file: Durian's own clean-room BIOS boots every game.
+  `.neo` files. No BIOS file: Durian's own BIOS boots every game.
 - The 68000, the Z80, the LSPC (sprites, shrinking, the fix layer) and the YM2610 (FM, SSG,
   ADPCM-A and -B).
 - The BIOS's own services: coins and credits, the memory card with its error screens, the

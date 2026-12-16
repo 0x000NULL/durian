@@ -4,7 +4,7 @@
 //! $FF (the wiki's "L0 ROM" page; the bottom half reads the table backwards, see `lspc.rs`).
 //!
 //! The rule that picks which source lines a shrink value keeps is Durian's derivation
-//! (CLEAN-ROOM "Derived: the L0 rule"): source line `s` is kept at shrink `z` when
+//! (SOURCES "Derived: the L0 rule"): source line `s` is kept at shrink `z` when
 //! `reverse8(s ^ $88) <= z`. In words: each tile's row 8 comes first, then row 0, 4, 12 ...
 //! (bit-reversed order from 8), and within each row level the tiles join in the same order. It
 //! reproduces the wiki's worked example ($1B: 0, 8, 16 ... 232, 248) and the CRC32 the wiki

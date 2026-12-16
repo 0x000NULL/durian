@@ -4,7 +4,7 @@ Durian needs no BIOS file. The system ROM window ($C00000-$C1FFFF) holds an imag
 at power-on (`durian-core/src/bios/`), and Rust carries out what the system ROM does. Sources:
 the NeoGeo Development Wiki's pages on the BIOS calls, the RAM locations, backup RAM, boot,
 memory card, soft DIPs, the USER/PLAYER_START/DEMO_END/COIN_SOUND protocol and MESS_OUT. No
-BIOS dump or disassembly is used (CLEAN-ROOM).
+BIOS dump or disassembly is used (SOURCES).
 
 ## Mechanism: trampolines the 68000 really executes
 

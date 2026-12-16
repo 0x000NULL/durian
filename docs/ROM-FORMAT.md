@@ -26,7 +26,7 @@ most easily.
 ## Format 1: `.neo`
 
 The layout comes from the NeoSD tool chain's public format description (the BSD-3-Clause Go
-package `github.com/bodgit/terraonion/neo`, a converter and not an emulator; see CLEAN-ROOM).
+package `github.com/bodgit/terraonion/neo`, a converter and not an emulator; see SOURCES).
 All fields are little-endian.
 
 | Offset | Size | Field |
@@ -121,7 +121,7 @@ system. Zips are inflated straight into the final buffers (one copy, no temp fil
 3. Does the library have a `neogeo.zip` BIOS set beside the games? Durian never opens it. If it is
    there, the library must skip it rather than list it as a game.
 4. Is the use of the CC0 `hash/neogeo.xml` acceptable as "public dat descriptions" under the
-   clean-room rule? It sits in MAME's repository, but it is a separately licensed data file,
+   source rule? It sits in MAME's repository, but it is a separately licensed data file,
    not the `neogeo` drivers.
 
 ## Answers (2026-10-12)

@@ -33,7 +33,7 @@ the log block at $10E000 ("DLOG", a u16 big-endian length, text) and to the fix 
 
 ## Public test programs and homebrew
 
-None yet. Each is licence-checked and recorded in CLEAN-ROOM before `scripts/fetch-tests.*`
+None yet. Each is licence-checked and recorded in SOURCES before `scripts/fetch-tests.*`
 fetches it.
 
 ## Exit titles (`DURIAN_ROMS`, MAME-style sets)
@@ -111,7 +111,7 @@ They are post-v1.0 because each is a decryption or protection model of its own, 
 puts them there. A `.neo` made by NeoBuilder stores a CMC or PCM2 cart already decrypted
 (ROM-FORMAT.md), so those could run through the plain path. SMA and PVC carts bank the P ROM's
 second megabyte and add protection reads, so they need their chip modelled even when decrypted.
-The wiki's SMA and PVC pages say they come from MAME's device sources (CLEAN-ROOM,
+The wiki's SMA and PVC pages say they come from MAME's device sources (SOURCES,
 Exposures), so whether they may be used is a question for before that work.
 
 ## What Durian does not model (M7: accuracy)
@@ -140,7 +140,7 @@ None is visible in the exit titles' pinned frames.
   zero components included. The lspc swatches pin it. Grey $0888 / $8888 = (134,134,134) /
   (130,130,130); red $4F00 / $CF00 = (255,4,4) / (251,0,0) (`lspc_passes_its_checks`). On
   screen the checkerboard halves are close to indistinguishable, as on hardware.
-- **The L0 zoom table: derived.** `reverse8(s ^ $88) <= z` (CLEAN-ROOM "Derived: the L0 rule").
+- **The L0 zoom table: derived.** `reverse8(s ^ $88) <= z` (SOURCES "Derived: the L0 rule").
   It matches the wiki's example and the published CRC of the LO dump. The check on screen is the
   M2 Samurai Shodown II shots.
 
@@ -190,7 +190,7 @@ None is visible in the exit titles' pinned frames.
 
 ## YM2610 (choices the documents leave open)
 
-- **FM** is Plum's OPN core (CLEAN-ROOM), one sample per 55.5 kHz tick. The YM2610 has four
+- **FM** is Plum's OPN core (SOURCES), one sample per 55.5 kHz tick. The YM2610 has four
   channels, 2, 3, 5 and 6, which are the core's 1, 2, 4 and 5. Key-on codes 0 and 4 (channels 1
   and 4) key nothing. Register 27h bits 6-7 set channel 3's special mode; the YM2610 has no CSM.
   The 9-bit channel outputs are summed by pan into the mix (the weights are under **Levels**).

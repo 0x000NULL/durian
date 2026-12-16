@@ -4,7 +4,7 @@
 //! The chip runs off the 8 MHz master clock. Its output rate is 8 MHz / 144 = 55.5 kHz: every
 //! output tick the SSG runs 9 of its 500 kHz ticks, ADPCM-B steps, and every third tick ADPCM-A
 //! decodes, and the FM makes one sample. The FM is Plum's OPN core (`super::opn`, a copy;
-//! CLEAN-ROOM): the YM2610 has four of its six channels, numbered 2, 3, 5 and 6 (the core's 1, 2,
+//! SOURCES): the YM2610 has four of its six channels, numbered 2, 3, 5 and 6 (the core's 1, 2,
 //! 4 and 5), and its register layout is the OPN's, so FM writes pass through unchanged.
 
 use super::adpcm::{AdpcmA, AdpcmB};
